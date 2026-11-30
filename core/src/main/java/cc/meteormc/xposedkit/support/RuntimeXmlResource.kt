@@ -12,6 +12,7 @@ import android.util.TypedValue
 import androidx.annotation.CallSuper
 import cc.meteormc.xposedkit.allocate
 import cc.meteormc.xposedkit.call
+import cc.meteormc.xposedkit.get
 import cc.meteormc.xposedkit.nativelib.NativeBridge
 import cc.meteormc.xposedkit.new
 import cc.meteormc.xposedkit.put
@@ -49,9 +50,12 @@ object RuntimeXmlResource {
 
     private val nativeStateClass: Class<*>?
     private val xmlBlockClass: Class<*>
+    private val attributeDataMethod: Method
+    private val attributeTypeMethod: Method
     private val stringBlockMethod: Method
+    private val nativeStateField: Field?
     private val openCountField: Field?
-    private val stateField: Field?
+    private val parseStateField: Field
     private val stringsField: Field
 
     init {
@@ -61,19 +65,25 @@ object RuntimeXmlResource {
         }
         XmlBlock::class.reflect {
             xmlBlockClass = type
+            attributeDataMethod = method("nativeGetAttributeData")!!
+            attributeTypeMethod = method("nativeGetAttributeDataType")!!
             stringBlockMethod = method("nativeGetStringBlock")!!
             stringsField = field("mStrings")!!
 
             if (isSdk372) {
-                stateField = field("mState")
+                nativeStateField = field("mState")
                 openCountField = null
                 nestedClass("NativeState")!!.reflect {
                     nativeStateClass = type
                 }
             } else {
-                stateField = null
+                nativeStateField = null
                 nativeStateClass = null
                 openCountField = field("mOpenCount")!!
+            }
+
+            XmlBlock.Parser::class.reflect {
+                parseStateField = field("mParseState")!!
             }
         }
     }
@@ -137,6 +147,57 @@ object RuntimeXmlResource {
             children.add(child)
         }
 
+        fun fromXMLParser(context: Context, parser: XmlResourceParser) {
+            // 以此来找到START_TAG
+            parser.asAttributeSet()
+
+            fun parse(element: XmlElement) {
+                if (parser.eventType != XmlResourceParser.START_TAG) {
+                    return
+                }
+
+                element.name = parser.name
+                for (index in 0 until parser.attributeCount) {
+                    val namespace = parser.getAttributeNamespace(index)
+                    val name = parser.getAttributeName(index)
+                    val value = parser.getAttributeValue(index)
+                    val attributeId = parser.getAttributeNameResource(index)
+                    element.attribute {
+                        this.namespace = namespace
+                        this.name = name
+                        this.value = value
+                        this.attributeId = attributeId
+
+                        if (parser is XmlBlock.Parser) {
+                            val parseState = parseStateField.get<Long>(parser)
+                            valueData = attributeDataMethod.call(null, parseState, index)
+                            valueType = attributeTypeMethod.call(null, parseState, index)
+                        } else {
+                            resolve(context)
+                        }
+                    }
+                }
+
+                while (true) {
+                    when (parser.next()) {
+                        XmlResourceParser.START_TAG -> {
+                            element.child { parse(this) }
+                        }
+                        XmlResourceParser.END_TAG -> {
+                            if (parser.name == element.name) {
+                                break
+                            }
+                        }
+                        XmlResourceParser.END_DOCUMENT -> {
+                            throw IllegalStateException("Unexpected end of document")
+                        }
+                    }
+                }
+            }
+
+            parse(this)
+        }
+
         fun fromDom(context: Context, node: Node) {
             name = node.localName
 
@@ -190,7 +251,7 @@ object RuntimeXmlResource {
             stringsField.put(this, stringBlock)
 
             if (isSdk372) {
-                stateField!!.put(this, nativeStateClass!!.allocate())
+                nativeStateField!!.put(this, nativeStateClass!!.allocate())
             } else {
                 // 当 openCount 归零后会触发 XmlBlock.close() 的内部逻辑
                 // 并且因为 XmlBlock 是一个未初始化的不稳定对象 导致这个操作必定会引发崩溃
