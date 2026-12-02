@@ -1,6 +1,7 @@
 module;
 
 #include <jni.h>
+
 #include <vector>
 
 export module xposedkit;
