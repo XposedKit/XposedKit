@@ -7,4 +7,4 @@ namespace xposedkit::art::mirror {
 export class Object {
 };
 
-}
+}  // namespace xposedkit::art::mirror

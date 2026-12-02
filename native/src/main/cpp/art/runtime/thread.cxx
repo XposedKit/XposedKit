@@ -13,8 +13,10 @@ export class Thread {
 private:
     inline static auto CurrentFromGdb_ = SymbolResolver::Find<Thread* (*)()>("_ZN3art6Thread14CurrentFromGdbEv");
 
+    // Android13及以下
     inline static auto DecodeJObject_ = SymbolResolver::Find<mirror::Object* (*)(Thread*, jobject)>("_ZNK3art6Thread13DecodeJObjectEP8_jobject");
 
+    // Android14及以上
     inline static auto DecodeGlobalJObject_ = SymbolResolver::Find<mirror::Object* (*)(Thread*, jobject)>("_ZNK3art6Thread19DecodeGlobalJObjectEP8_jobject");
 
 public:

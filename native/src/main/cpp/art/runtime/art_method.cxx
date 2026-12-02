@@ -7,4 +7,4 @@ namespace xposedkit::art {
 export class ArtMethod {
 };
 
-}
+}  // namespace xposedkit::art
