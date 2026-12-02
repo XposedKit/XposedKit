@@ -7,12 +7,16 @@ module;
 export module xposedkit;
 
 import :clazz;
+import :jni_env_ext;
+import :jni_system;
+import :jni_vmdebug;
 import :object;
 import :runtime;
 import :scoped_thread_state_change;
 import :thread;
 
 import :java_primitive;
+import :utils;
 import :well_known_types;
 import :xdl_guard;
 
@@ -20,6 +24,7 @@ namespace xposedkit {
 
 static void JNICALL Init(JNIEnv* env, jclass) {
     WellKnownTypes::Install(env);
+    art::Runtime::Initialize(env);
 }
 
 static void JNICALL Cleanup(JNIEnv* env, jclass) {
@@ -208,6 +213,114 @@ static jobjectArray JNICALL VisitHeapObjects(JNIEnv* env, jclass,
     if (GetPrimitiveType(env, clazz) != PrimitiveType::Object) {
         env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"), "clazz is a primitive type");
         return nullptr;
+    }
+
+    auto runtime = art::Runtime::Current();
+    auto heap = runtime ? runtime->GetHeap() : nullptr;
+    if (!heap) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), "Failed to get current heap");
+        return nullptr;
+    }
+
+    auto self = art::Thread::Current();
+    if (!self) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), "Failed to get current thread");
+        return nullptr;
+    }
+
+    art::ScopedObjectAccess soa(self);
+    auto sdkVersion = GetAndroidSdkVersion();
+    if (sdkVersion <= kSdkO) {
+        // Android 7 ~ Android 8
+        struct InstanceCollector {
+            art::JNIEnvExt* env;
+            art::mirror::Class* klass;
+            bool assignable;
+            std::vector<jobject> instances;
+        };
+
+        InstanceCollector collector{
+            .env = reinterpret_cast<art::JNIEnvExt*>(env),
+            .klass = static_cast<art::mirror::Class*>(self->DecodeJObject(env, clazz)),
+            .assignable = assignable == JNI_TRUE
+        };
+        heap->VisitObjects([](art::mirror::Object* object, void* arg) {
+            auto collector = static_cast<InstanceCollector*>(arg);
+
+            auto clazz = object->GetClass();
+            if (collector->assignable) {
+                if (!collector->klass->IsAssignableFrom(clazz)) {
+                    return;
+                }
+            } else {
+                if (clazz != collector->klass) {
+                    return;
+                }
+            }
+
+            auto ref = collector->env->NewLocalRef(object);
+            if (!ref) {
+                return;
+            }
+
+            try {
+                collector->instances.push_back(ref);
+            } catch (...) {
+                // ignore
+            }
+        }, &collector);
+
+        auto instances = std::move(collector.instances);
+        auto maxSize = static_cast<size_t>(std::numeric_limits<jsize>::max());
+        if (instances.size() > maxSize) {
+            for (auto i = maxSize; i < instances.size(); ++i) {
+                env->DeleteLocalRef(instances[i]);
+            }
+            instances.resize(maxSize);
+        }
+
+        auto size = static_cast<jsize>(instances.size());
+        auto result = env->NewObjectArray(size, clazz, nullptr);
+        if (env->ExceptionCheck()) {
+            return nullptr;
+        }
+
+        for (jsize i = 0; i < size; ++i) {
+            auto value = instances[static_cast<size_t>(i)];
+            env->SetObjectArrayElement(result, i, value);
+            env->DeleteLocalRef(value);
+            if (env->ExceptionCheck()) {
+                env->DeleteLocalRef(result);
+                return nullptr;
+            }
+        }
+
+        return result;
+    }
+
+    if (sdkVersion <= kSdkOMr1) {
+        // Android 8.1
+        return nullptr;
+    }
+
+    if (sdkVersion <= kSdkR) {
+        // Android 9 ~ Android 11
+        auto classes = env->NewObjectArray(1, Class_Class, clazz);
+        if (env->ExceptionCheck()) {
+            return nullptr;
+        }
+
+        auto result = art::VMDebug::GetInstancesOfClasses(env, classes, assignable);
+        env->DeleteLocalRef(classes);
+        if (env->ExceptionCheck()) {
+            return nullptr;
+        }
+
+        auto instances = static_cast<jobjectArray>(env->GetObjectArrayElement(result, 0));
+        auto length = env->GetArrayLength(instances);
+        auto typedArray = env->NewObjectArray(length, clazz, nullptr);
+        art::System::ArrayCopy(env, instances, 0, typedArray, 0, length);
+        return typedArray;
     }
 
     return nullptr;

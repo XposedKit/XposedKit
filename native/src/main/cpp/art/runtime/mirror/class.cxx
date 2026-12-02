@@ -32,6 +32,8 @@ private:
         return SymbolResolver::Find<Fn>("_ZN3art6mirror5Class20FindClassInitializerE" SIZE_T_MANGLE);
     }();
 
+    inline static auto IsAssignableFrom_ = SymbolResolver::Find<bool (*)(Class*, Class*)>("artIsAssignableFromCode");
+
 public:
     ArtMethod* FindClassInitializer() {
         if (!FindClassInitializer_) {
@@ -39,6 +41,14 @@ public:
         }
 
         return FindClassInitializer_(this, sizeof(void*));
+    }
+
+    bool IsAssignableFrom(Class* src) {
+        if (!IsAssignableFrom_) {
+            return false;
+        }
+
+        return IsAssignableFrom_(this, src);
     }
 };
 

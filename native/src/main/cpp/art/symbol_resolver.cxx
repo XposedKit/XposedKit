@@ -11,20 +11,29 @@ export class SymbolResolver {
 private:
     inline static void* handle = nullptr;
 
-    static bool EnsureInitialized() {
-        if (handle) return true;
+    static void EnsureInitialized() {
+        if (handle) return;
+
         handle = xdl_open("libart.so", XDL_DEFAULT);
-        return handle != nullptr;
+        if (!handle) {
+            throw std::runtime_error("Failed to open libart.so");
+        }
     }
 
 public:
     template <typename T>
     static T Find(const std::string_view symbol) {
-        if (!EnsureInitialized()) {
-            throw std::runtime_error("Failed to open libart.so");
+        EnsureInitialized();
+        return reinterpret_cast<T>(xdl_sym(handle, symbol.data(), nullptr));
+    }
+
+    template <typename T>
+    static T FindEx(const std::string_view symbol) {
+        if (auto attr = Find<T>(symbol)) {
+            return attr;
         }
 
-        return reinterpret_cast<T>(xdl_sym(handle, symbol.data(), nullptr));
+        return reinterpret_cast<T>(xdl_dsym(handle, symbol.data(), nullptr));
     }
 };
 
