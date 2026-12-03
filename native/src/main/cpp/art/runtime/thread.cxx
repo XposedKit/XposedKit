@@ -46,8 +46,8 @@ private:
     // Android13及以下
     inline static auto DecodeJObject_ = SymbolResolver::Find<DecodeJObjectFn>("_ZNK3art6Thread13DecodeJObjectEP8_jobject");
 
-    // Android14及以上
-    inline static auto DecodeGlobalJObject_ = SymbolResolver::Find<DecodeJObjectFn>("_ZNK3art6Thread19DecodeGlobalJObjectEP8_jobject");
+    // Android13及以上
+    inline static auto JniDecodeReferenceResult_ = SymbolResolver::Find<mirror::Object* (*)(jobject, Thread*)>("_ZN3art24JniDecodeReferenceResultEP8_jobjectPNS_6ThreadE");
 
 public:
     inline static Thread* Current() {
@@ -58,7 +58,7 @@ public:
         return CurrentFromGdb_();
     }
 
-    mirror::Object* DecodeJObject(JNIEnv* env, jobject obj) {
+    mirror::Object* DecodeJObject(jobject obj) {
         if (DecodeJObject_) {
 #if defined(__i386__)
             return CallDecodeJObjectForX86(DecodeJObject_, this, obj);
@@ -67,18 +67,8 @@ public:
 #endif
         }
 
-        if (DecodeGlobalJObject_) {
-            auto global = env->NewGlobalRef(obj);
-            if (!global) return nullptr;
-
-#if defined(__i386__)
-            auto result = CallDecodeJObjectForX86(DecodeGlobalJObject_, this, global);
-#else
-            auto result = DecodeGlobalJObject_(this, global);
-#endif
-
-            env->DeleteGlobalRef(global);
-            return result;
+        if (JniDecodeReferenceResult_) {
+            return JniDecodeReferenceResult_(obj, this);
         }
 
         return nullptr;

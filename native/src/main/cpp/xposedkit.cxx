@@ -182,7 +182,7 @@ static jobject JNICALL FindClassInitializer(JNIEnv* env, jclass,
     }
 
     art::ScopedObjectAccess soa(self);
-    auto mirror = static_cast<art::mirror::Class*>(self->DecodeJObject(env, clazz));
+    auto mirror = static_cast<art::mirror::Class*>(self->DecodeJObject(clazz));
     if (!mirror) {
         env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), "Failed to decode object");
         return nullptr;
