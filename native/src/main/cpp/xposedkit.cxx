@@ -233,19 +233,31 @@ static jobjectArray JNICALL VisitHeapObjects(JNIEnv* env, jclass,
     if (sdkVersion <= kSdkO) {
         // Android 7 ~ Android 8
         struct InstanceCollector {
-            art::JNIEnvExt* env;
+            JNIEnv* env;
+            jclass javaClass;
             art::mirror::Class* klass;
             bool assignable;
-            std::vector<jobject> instances;
+            jobjectArray instances;
+            int32_t length;
+            int32_t capacity;
         };
 
         InstanceCollector collector{
-            .env = reinterpret_cast<art::JNIEnvExt*>(env),
+            .env = env,
+            .javaClass = clazz,
             .klass = static_cast<art::mirror::Class*>(self->DecodeJObject(env, clazz)),
-            .assignable = assignable == JNI_TRUE
+            .assignable = assignable == JNI_TRUE,
+            .instances = env->NewObjectArray(64, clazz, nullptr),
+            .length = 0,
+            .capacity = 64
         };
         heap->VisitObjects([](art::mirror::Object* object, void* arg) {
             auto collector = static_cast<InstanceCollector*>(arg);
+
+            auto env = collector->env;
+            if (env->ExceptionCheck()) {
+                return;
+            }
 
             auto clazz = object->GetClass();
             if (collector->assignable) {
@@ -258,44 +270,60 @@ static jobjectArray JNICALL VisitHeapObjects(JNIEnv* env, jclass,
                 }
             }
 
-            auto ref = collector->env->NewLocalRef(object);
+            auto ref = reinterpret_cast<art::JNIEnvExt*>(env)->NewLocalRef(object);
             if (!ref) {
                 return;
             }
 
             try {
-                collector->instances.push_back(ref);
+                auto length = collector->length;
+                auto capacity = collector->capacity;
+                auto instances = collector->instances;
+                if (length >= capacity) {
+                    auto newCapacity = capacity * 2;
+                    auto newInstances = env->NewObjectArray(newCapacity, collector->javaClass, nullptr);
+                    if (env->ExceptionCheck()) {
+                       return;
+                    }
+
+                    art::System::ArrayCopy(env, instances, 0, newInstances, 0, length);
+                    if (env->ExceptionCheck()) {
+                       return;
+                    }
+
+                    env->DeleteLocalRef(instances);
+                    instances = newInstances;
+                    collector->instances = newInstances;
+                    collector->capacity = newCapacity;
+                }
+
+                env->SetObjectArrayElement(instances, length, ref);
+                env->DeleteLocalRef(ref);
+                collector->length++;
             } catch (...) {
                 // ignore
             }
         }, &collector);
 
-        auto instances = std::move(collector.instances);
-        auto maxSize = static_cast<size_t>(std::numeric_limits<jsize>::max());
-        if (instances.size() > maxSize) {
-            for (auto i = maxSize; i < instances.size(); ++i) {
-                env->DeleteLocalRef(instances[i]);
-            }
-            instances.resize(maxSize);
-        }
-
-        auto size = static_cast<jsize>(instances.size());
-        auto result = env->NewObjectArray(size, clazz, nullptr);
-        if (env->ExceptionCheck()) {
-            return nullptr;
-        }
-
-        for (jsize i = 0; i < size; ++i) {
-            auto value = instances[static_cast<size_t>(i)];
-            env->SetObjectArrayElement(result, i, value);
-            env->DeleteLocalRef(value);
+        auto length = collector.length;
+        auto capacity = collector.capacity;
+        auto instances = collector.instances;
+        if (length < capacity) {
+            auto newInstances = env->NewObjectArray(length, clazz, nullptr);
             if (env->ExceptionCheck()) {
-                env->DeleteLocalRef(result);
                 return nullptr;
             }
+
+            art::System::ArrayCopy(env, instances, 0, newInstances, 0, length);
+            if (env->ExceptionCheck()) {
+                return nullptr;
+            }
+
+            env->DeleteLocalRef(instances);
+            instances = newInstances;
         }
 
-        return result;
+        return instances;
     }
 
     if (sdkVersion <= kSdkOMr1) {
@@ -317,8 +345,16 @@ static jobjectArray JNICALL VisitHeapObjects(JNIEnv* env, jclass,
         }
 
         auto instances = static_cast<jobjectArray>(env->GetObjectArrayElement(result, 0));
+        if (env->ExceptionCheck()) {
+            return nullptr;
+        }
+
         auto length = env->GetArrayLength(instances);
         auto typedArray = env->NewObjectArray(length, clazz, nullptr);
+        if (env->ExceptionCheck()) {
+            return nullptr;
+        }
+
         art::System::ArrayCopy(env, instances, 0, typedArray, 0, length);
         return typedArray;
     }
