@@ -8,8 +8,8 @@ module;
 export module xposedkit:runtime;
 
 import :heap;
-import :sdk_version;
 import :symbol_resolver;
+import :utils;
 
 namespace xposedkit::art {
 
