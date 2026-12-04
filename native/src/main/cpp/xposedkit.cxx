@@ -8,8 +8,7 @@ export module xposedkit;
 
 import :clazz;
 import :jni_env_ext;
-import :jni_system;
-import :jni_vmdebug;
+import :native_call;
 import :object;
 import :runtime;
 import :scoped_thread_state_change;
@@ -286,7 +285,7 @@ static jobjectArray JNICALL VisitHeapObjects(JNIEnv* env, jclass,
                        return;
                     }
 
-                    art::System::ArrayCopy(env, instances, 0, newInstances, 0, length);
+                    art::NativeCall::System_ArrayCopy(env, instances, 0, newInstances, 0, length);
                     if (env->ExceptionCheck()) {
                        return;
                     }
@@ -314,7 +313,7 @@ static jobjectArray JNICALL VisitHeapObjects(JNIEnv* env, jclass,
                 return nullptr;
             }
 
-            art::System::ArrayCopy(env, instances, 0, newInstances, 0, length);
+            art::NativeCall::System_ArrayCopy(env, instances, 0, newInstances, 0, length);
             if (env->ExceptionCheck()) {
                 return nullptr;
             }
@@ -338,7 +337,7 @@ static jobjectArray JNICALL VisitHeapObjects(JNIEnv* env, jclass,
             return nullptr;
         }
 
-        auto result = art::VMDebug::GetInstancesOfClasses(env, classes, assignable);
+        auto result = art::NativeCall::VMDebug_GetInstancesOfClasses(env, classes, assignable);
         env->DeleteLocalRef(classes);
         if (env->ExceptionCheck()) {
             return nullptr;
@@ -355,7 +354,7 @@ static jobjectArray JNICALL VisitHeapObjects(JNIEnv* env, jclass,
             return nullptr;
         }
 
-        art::System::ArrayCopy(env, instances, 0, typedArray, 0, length);
+        art::NativeCall::System_ArrayCopy(env, instances, 0, typedArray, 0, length);
         return typedArray;
     }
 
