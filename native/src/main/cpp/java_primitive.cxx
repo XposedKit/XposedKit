@@ -4,7 +4,7 @@ module;
 
 export module xposedkit:java_primitive;
 
-import :jni_helper;
+import :well_known_types;
 
 namespace xposedkit {
 
@@ -23,31 +23,31 @@ enum class PrimitiveType {
 
 auto GetPrimitiveType(JNIEnv* env, jclass clazz) {
     using enum PrimitiveType;
-    if (env->IsSameObject(clazz, Class_Boolean))
+    if (env->IsSameObject(clazz, WellKnownTypes::java_lang_Boolean))
         return Boolean;
 
-    if (env->IsSameObject(clazz, Class_Byte))
+    if (env->IsSameObject(clazz, WellKnownTypes::java_lang_Byte))
         return Byte;
 
-    if (env->IsSameObject(clazz, Class_Char))
+    if (env->IsSameObject(clazz, WellKnownTypes::java_lang_Char))
         return Char;
 
-    if (env->IsSameObject(clazz, Class_Short))
+    if (env->IsSameObject(clazz, WellKnownTypes::java_lang_Short))
         return Short;
 
-    if (env->IsSameObject(clazz, Class_Int))
+    if (env->IsSameObject(clazz, WellKnownTypes::java_lang_Int))
         return Int;
 
-    if (env->IsSameObject(clazz, Class_Long))
+    if (env->IsSameObject(clazz, WellKnownTypes::java_lang_Long))
         return Long;
 
-    if (env->IsSameObject(clazz, Class_Float))
+    if (env->IsSameObject(clazz, WellKnownTypes::java_lang_Float))
         return Float;
 
-    if (env->IsSameObject(clazz, Class_Double))
+    if (env->IsSameObject(clazz, WellKnownTypes::java_lang_Double))
         return Double;
 
-    if (env->IsSameObject(clazz, Class_Void))
+    if (env->IsSameObject(clazz, WellKnownTypes::java_lang_Void))
         return Void;
 
     return Object;
@@ -59,21 +59,21 @@ jobject FromPrimitiveType(JNIEnv* env, PrimitiveType type, jvalue value) {
         case Object:
             return value.l;
         case Boolean:
-            return env->CallStaticObjectMethod(Class_Boolean, Method_Boolean_boxing, value.z);
+            return env->CallStaticObjectMethod(WellKnownTypes::java_lang_Boolean, WellKnownTypes::java_lang_Boolean_valueOf, value.z);
         case Byte:
-            return env->CallStaticObjectMethod(Class_Byte, Method_Byte_boxing, value.b);
+            return env->CallStaticObjectMethod(WellKnownTypes::java_lang_Byte, WellKnownTypes::java_lang_Byte_valueOf, value.b);
         case Char:
-            return env->CallStaticObjectMethod(Class_Char, Method_Char_boxing, value.c);
+            return env->CallStaticObjectMethod(WellKnownTypes::java_lang_Char, WellKnownTypes::java_lang_Char_valueOf, value.c);
         case Short:
-            return env->CallStaticObjectMethod(Class_Short, Method_Short_boxing, value.s);
+            return env->CallStaticObjectMethod(WellKnownTypes::java_lang_Short, WellKnownTypes::java_lang_Short_valueOf, value.s);
         case Int:
-            return env->CallStaticObjectMethod(Class_Int, Method_Int_boxing, value.i);
+            return env->CallStaticObjectMethod(WellKnownTypes::java_lang_Int, WellKnownTypes::java_lang_Int_valueOf, value.i);
         case Long:
-            return env->CallStaticObjectMethod(Class_Long, Method_Long_boxing, value.j);
+            return env->CallStaticObjectMethod(WellKnownTypes::java_lang_Long, WellKnownTypes::java_lang_Long_valueOf, value.j);
         case Float:
-            return env->CallStaticObjectMethod(Class_Float, Method_Float_boxing, value.f);
+            return env->CallStaticObjectMethod(WellKnownTypes::java_lang_Float, WellKnownTypes::java_lang_Float_valueOf, value.f);
         case Double:
-            return env->CallStaticObjectMethod(Class_Double, Method_Double_boxing, value.d);
+            return env->CallStaticObjectMethod(WellKnownTypes::java_lang_Double, WellKnownTypes::java_lang_Double_valueOf, value.d);
         case Void:
             return nullptr;
     }
@@ -93,28 +93,28 @@ jvalue ToPrimitiveType(JNIEnv* env, PrimitiveType type, jobject value) {
             jv.l = value;
             break;
         case Boolean:
-            jv.z = env->CallBooleanMethod(value, Method_Boolean_unboxing);
+            jv.z = env->CallBooleanMethod(value, WellKnownTypes::java_lang_Boolean_booleanValue);
             break;
         case Byte:
-            jv.b = env->CallByteMethod(value, Method_Byte_unboxing);
+            jv.b = env->CallByteMethod(value, WellKnownTypes::java_lang_Byte_byteValue);
             break;
         case Char:
-            jv.c = env->CallCharMethod(value, Method_Char_unboxing);
+            jv.c = env->CallCharMethod(value, WellKnownTypes::java_lang_Char_charValue);
             break;
         case Short:
-            jv.s = env->CallShortMethod(value, Method_Short_unboxing);
+            jv.s = env->CallShortMethod(value, WellKnownTypes::java_lang_Short_shortValue);
             break;
         case Int:
-            jv.i = env->CallIntMethod(value, Method_Int_unboxing);
+            jv.i = env->CallIntMethod(value, WellKnownTypes::java_lang_Int_intValue);
             break;
         case Long:
-            jv.j = env->CallLongMethod(value, Method_Long_unboxing);
+            jv.j = env->CallLongMethod(value, WellKnownTypes::java_lang_Long_longValue);
             break;
         case Float:
-            jv.f = env->CallFloatMethod(value, Method_Float_unboxing);
+            jv.f = env->CallFloatMethod(value, WellKnownTypes::java_lang_Float_floatValue);
             break;
         case Double:
-            jv.d = env->CallDoubleMethod(value, Method_Double_unboxing);
+            jv.d = env->CallDoubleMethod(value, WellKnownTypes::java_lang_Double_doubleValue);
             break;
         case Void:
             break;

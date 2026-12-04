@@ -13,17 +13,17 @@ import :scoped_thread_state_change;
 import :thread;
 
 import :java_primitive;
-import :jni_helper;
+import :well_known_types;
 import :xdl_guard;
 
 namespace xposedkit {
 
 static void JNICALL Init(JNIEnv* env, jclass) {
-    InstallJniHelper(env);
+    WellKnownTypes::Install(env);
 }
 
 static void JNICALL Cleanup(JNIEnv* env, jclass) {
-    UninstallJniHelper(env);
+    WellKnownTypes::Uninstall(env);
 }
 
 static jobject JNICALL AllocObject(JNIEnv* env, jclass,
@@ -56,8 +56,8 @@ static jobject JNICALL CallNonvirtualMethod(JNIEnv* env, jclass,
     }
 
     auto target = env->FromReflectedMethod(method);
-    auto clazz = static_cast<jclass>(env->CallObjectMethod(method, Method_Executable_declaringClass));
-    auto paramTypes = static_cast<jobjectArray>(env->CallObjectMethod(method, Method_Executable_paramTypes));
+    auto clazz = static_cast<jclass>(env->CallObjectMethod(method, WellKnownTypes::java_lang_reflect_Executable_getDeclaringClass));
+    auto paramTypes = static_cast<jobjectArray>(env->CallObjectMethod(method, WellKnownTypes::java_lang_reflect_Executable_getParamTypes));
 
     auto length = env->GetArrayLength(paramTypes);
     if (length != env->GetArrayLength(args)) {
@@ -79,12 +79,13 @@ static jobject JNICALL CallNonvirtualMethod(JNIEnv* env, jclass,
 
     env->DeleteLocalRef(paramTypes);
 
-    if (env->IsInstanceOf(method, Class_Method)) {
+    if (env->IsInstanceOf(method, WellKnownTypes::java_lang_reflect_Method)) {
         jvalue local{};
         auto result = &local;
         auto returnType = GetPrimitiveType(
             env,
-            static_cast<jclass>(env->CallObjectMethod(method, Method_Method_returnType)));
+            static_cast<jclass>(env->CallObjectMethod(method, WellKnownTypes::java_lang_reflect_Method_getReturnType))
+        );
         switch (returnType) {
             case PrimitiveType::Object:
                 return env->CallNonvirtualObjectMethodA(instance, clazz, target, cargs.data());
