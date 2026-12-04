@@ -6,16 +6,15 @@ export module xposedkit:thread;
 
 import :object;
 import :symbol_resolver;
+import :utils;
 
 namespace xposedkit::art {
 
 export class Thread {
 private:
 #if defined(__i386__)
-    using DecodeJObjectFn = void (*)();
-
     __attribute__((naked, noinline))
-    static mirror::Object* CallDecodeJObjectForX86(DecodeJObjectFn fn, const Thread* self, jobject obj) {
+    static mirror::Object* CallDecodeJObjectForX86(void (*fn)(), const Thread* self, jobject obj) {
         asm volatile(R"(
             pushl   %ebp
             movl    %esp, %ebp
@@ -38,8 +37,12 @@ private:
         )");
     }
 #else
-    using DecodeJObjectFn = mirror::Object* (*)(Thread*, jobject);
+    inline static mirror::Object* CallDecodeJObjectForX86(void (*fn)(), const Thread* self, jobject obj) {
+        return nullptr;
+    }
 #endif
+
+    using DecodeJObjectFn = mirror::Object* (*)(Thread*, jobject);
 
     inline static auto CurrentFromGdb_ = SymbolResolver::Find<Thread* (*)()>("_ZN3art6Thread14CurrentFromGdbEv");
 
@@ -59,29 +62,39 @@ public:
     }
 
     mirror::Object* DecodeJObject(JNIEnv* env, jobject obj) {
+        bool isGlobal = false;
+        DecodeJObjectFn fn = nullptr;
         if (DecodeJObject_) {
-#if defined(__i386__)
-            return CallDecodeJObjectForX86(DecodeJObject_, this, obj);
-#else
-            return DecodeJObject_(this, obj);
-#endif
+            fn = DecodeJObject_;
         }
 
         if (DecodeGlobalJObject_) {
-            auto global = env->NewGlobalRef(obj);
-            if (!global) return nullptr;
-
-#if defined(__i386__)
-            auto result = CallDecodeJObjectForX86(DecodeGlobalJObject_, this, global);
-#else
-            auto result = DecodeGlobalJObject_(this, global);
-#endif
-
-            env->DeleteGlobalRef(global);
-            return result;
+            isGlobal = true;
+            fn = DecodeGlobalJObject_;
+            obj = env->NewGlobalRef(obj);
+            if (!obj) return nullptr;
         }
 
-        return nullptr;
+        if (!fn) {
+            return nullptr;
+        }
+
+        mirror::Object* result = nullptr;
+        if constexpr (kArch == Arch::kX86) {
+            if (GetSdkVersion() >= kSdkO) {
+                result = CallDecodeJObjectForX86(reinterpret_cast<void (*)()>(fn), this, obj);
+            } else {
+                result = fn(this, obj);
+            }
+        } else {
+            result = fn(this, obj);
+        }
+
+        if (isGlobal) {
+            env->DeleteGlobalRef(obj);
+        }
+
+        return result;
     }
 };
 
