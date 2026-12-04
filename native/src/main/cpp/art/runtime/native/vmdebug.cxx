@@ -4,7 +4,7 @@ module;
 
 export module xposedkit:jni_vmdebug;
 
-import :jni_helper;
+import :well_known_types;
 import :symbol_resolver;
 
 namespace xposedkit::art {
@@ -23,7 +23,7 @@ public:
 
             auto initialElement = env->NewObjectArray(
                 0,
-                Class_Class,
+                WellKnownTypes::java_lang_Class,
                 nullptr
             );
             if (env->ExceptionCheck()) {

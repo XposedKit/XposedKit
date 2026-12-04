@@ -229,7 +229,7 @@ static jobjectArray JNICALL VisitHeapObjects(JNIEnv* env, jclass,
     }
 
     art::ScopedObjectAccess soa(self);
-    auto sdkVersion = GetAndroidSdkVersion();
+    auto sdkVersion = GetSdkVersion();
     if (sdkVersion <= kSdkO) {
         // Android 7 ~ Android 8
         struct InstanceCollector {
@@ -333,7 +333,7 @@ static jobjectArray JNICALL VisitHeapObjects(JNIEnv* env, jclass,
 
     if (sdkVersion <= kSdkR) {
         // Android 9 ~ Android 11
-        auto classes = env->NewObjectArray(1, Class_Class, clazz);
+        auto classes = env->NewObjectArray(1, WellKnownTypes::java_lang_Class, clazz);
         if (env->ExceptionCheck()) {
             return nullptr;
         }

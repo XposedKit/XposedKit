@@ -28,7 +28,7 @@ public:
             throw std::runtime_error("Failed to get current runtime");
         }
 
-        auto sdkVersion = GetAndroidSdkVersion();
+        auto sdkVersion = GetSdkVersion();
         for (auto offset = 30; offset < 150; offset++) {
             if (*(reinterpret_cast<void**>(runtime) + offset) != vm) {
                 continue;

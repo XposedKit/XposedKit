@@ -20,6 +20,7 @@ export struct WellKnownTypes final {
     inline static jclass java_lang_Long;
     inline static jclass java_lang_Short;
     inline static jclass java_lang_Void;
+    inline static jclass java_lang_Class;
     inline static jclass java_lang_reflect_Executable;
     inline static jclass java_lang_reflect_Method;
 
@@ -53,6 +54,7 @@ export struct WellKnownTypes final {
         java_lang_Long = FindClass(env, "java/lang/Long");
         java_lang_Short = FindClass(env, "java/lang/Short");
         java_lang_Void = FindClass(env, "java/lang/Void");
+        java_lang_Class = FindClass(env, "java/lang/Class");
         java_lang_reflect_Executable = FindClass(
             env, GetSdkVersion() >= kSdkO ? "java/lang/reflect/Executable" : "java/lang/reflect/AbstractMethod"
         );
@@ -98,6 +100,7 @@ export struct WellKnownTypes final {
         env->DeleteGlobalRef(java_lang_Long);
         env->DeleteGlobalRef(java_lang_Short);
         env->DeleteGlobalRef(java_lang_Void);
+        env->DeleteGlobalRef(java_lang_Class);
         env->DeleteGlobalRef(java_lang_reflect_Executable);
         env->DeleteGlobalRef(java_lang_reflect_Method);
     }
