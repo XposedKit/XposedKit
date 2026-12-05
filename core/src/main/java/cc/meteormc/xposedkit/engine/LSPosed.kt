@@ -250,14 +250,14 @@ class LSPosed : Engine, XposedModule() {
         val reloadParam = ReloadingParam(
             processName,
             param.extras,
-            ReloadSavedState()
+            null
         )
         if (!XposedKit.withModule { onReloading(reloadParam) }) {
             return false
         }
 
         val savedState = ReloadSavedState()
-        savedState[InternalSavedStateKeys.USER_DATA] = reloadParam.savedState.asMap()
+        savedState[InternalSavedStateKeys.USER_DATA] = reloadParam.savedState?.asMap() ?: emptyMap()
         savedState[InternalSavedStateKeys.SYSTEM_SERVER_CLASSLOADER] = systemServerClassLoader
         savedState[InternalSavedStateKeys.PACKAGES] = HashMap<String, Map<String, Any?>>().apply {
             for ((key, pkg) in appPackages) {
