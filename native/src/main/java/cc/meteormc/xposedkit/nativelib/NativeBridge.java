@@ -8,6 +8,7 @@ import java.lang.reflect.Executable;
 import java.lang.reflect.Member;
 
 @Keep
+@SuppressWarnings("JavaJniMissingFunction")
 public class NativeBridge {
     public static boolean isLoaded = false;
     public static UnsatisfiedLinkError error;
@@ -34,8 +35,8 @@ public class NativeBridge {
     public static native long CreateXmlParseState(@NonNull byte[] axml);
 
     @Nullable
-    public static native Member FindClassInitializer(@NonNull Class<?> clazz) throws IllegalStateException;
+    public static native Member FindClassInitializer(@NonNull Class<?> clazz);
 
     @Nullable
-    public static native <T> T[] VisitHeapObjects(@NonNull Class<T> clazz, boolean assignable) throws IllegalArgumentException;
+    public static native <T> T[] VisitHeapObjects(@NonNull Class<T> clazz, boolean assignable);
 }
