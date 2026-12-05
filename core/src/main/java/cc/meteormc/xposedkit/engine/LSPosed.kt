@@ -16,7 +16,7 @@ import cc.meteormc.xposedkit.hook.HookType
 import cc.meteormc.xposedkit.hook.InvokeCallback
 import cc.meteormc.xposedkit.hook.InvokeInfo
 import cc.meteormc.xposedkit.nativelib.NativeBridge
-import cc.meteormc.xposedkit.param.HotReloadingParam
+import cc.meteormc.xposedkit.param.ReloadingParam
 import cc.meteormc.xposedkit.param.PackageLoadedParam
 import cc.meteormc.xposedkit.param.ProcessLoadedParam
 import cc.meteormc.xposedkit.param.SystemServerStartingParam
@@ -37,7 +37,7 @@ import java.util.concurrent.ConcurrentHashMap
 @RequiresApi(Build.VERSION_CODES.O)
 class LSPosed : Engine, XposedModule() {
     private lateinit var processName: String
-    private var isHotReloading by AtomicBooleanDelegate(false)
+    private var isReloading by AtomicBooleanDelegate(false)
     private var systemServerClassLoader by WeakDelegate<ClassLoader>()
     private var previousHookHandles = ConcurrentHashMap<Member, MutableList<XposedInterface.HookHandle>>()
     private val appPackages = mutableMapOf<String, RuntimePackage>()
@@ -104,7 +104,7 @@ class LSPosed : Engine, XposedModule() {
 
         val hooker = InterceptHooker(type, callback)
         val identifier = HookIdentifier(type, priority)
-        if (isHotReloading) {
+        if (isReloading) {
             // 当热重载时 如果存在与之前相同参数的HookHandle
             // 则可以认为它们是同一个钩子（哪怕实际上可能不是同一个）
             // 所以可以直接替换
@@ -141,7 +141,7 @@ class LSPosed : Engine, XposedModule() {
     ): HookHandle {
         val hooker = InterceptHooker(type, callback, true)
         var handle: XposedInterface.HookHandle? = null
-        if (isHotReloading) {
+        if (isReloading) {
             handle = previousHookHandles.entries
                 .firstOrNull { (key, _) -> key.name == "<clinit>" && key.declaringClass == clazz }
                 ?.value
@@ -239,12 +239,12 @@ class LSPosed : Engine, XposedModule() {
     @Keep
     override fun onHotReloading(param: XposedModuleInterface.HotReloadingParam): Boolean {
         XLog.v(TAG, "Hot reloading: extras=${param.extras}")
-        val reloadParam = HotReloadingParam(
+        val reloadParam = ReloadingParam(
             processName,
             param.extras,
             null
         )
-        if (!XposedKit.withModule { onHotReloading(reloadParam) }) {
+        if (!XposedKit.withModule { onReloading(reloadParam) }) {
             return false
         }
 
@@ -254,10 +254,9 @@ class LSPosed : Engine, XposedModule() {
         // 否则会抛异常 且无法在另一个ClassLoader中直接反序列化
 
         val packages = HashMap<String, Map<String, Any?>>()
-        for (entry in appPackages) {
-            val pkg = entry.value
+        for ((key, pkg) in appPackages) {
             val classLoader = pkg.classLoader.get() ?: continue
-            packages[entry.key] = HashMap<String, Any?>().apply {
+            packages[key] = HashMap<String, Any?>().apply {
                 put("classLoader", classLoader)
                 put("appInfo", pkg.appInfo)
                 put("isFirstPackage", pkg.isFirstPackage)
@@ -302,7 +301,7 @@ class LSPosed : Engine, XposedModule() {
         val oldHookSize = oldHookHandles.size
         XLog.v(TAG, "Found $oldHookSize old hook handles from previous module code")
 
-        isHotReloading = true
+        isReloading = true
         previousHookHandles.clear()
         previousHookHandles.putAll(oldHookHandles.groupBy { it.executable }.mapValues { it.value.toMutableList() })
 
@@ -311,7 +310,7 @@ class LSPosed : Engine, XposedModule() {
             val param = ProcessLoadedParam(
                 processName,
                 param.isSystemServer,
-                ProcessLoadedParam.HotReloadInfo(
+                ProcessLoadedParam.ReloadInfo(
                     param.extras,
                     savedData
                 )
@@ -361,7 +360,7 @@ class LSPosed : Engine, XposedModule() {
             }
         }
 
-        isHotReloading = false
+        isReloading = false
         previousHookHandles.values.flatten().apply {
             XLog.v(TAG, "Replaced ${oldHookSize - size} old hook handles")
             if (isEmpty()) {

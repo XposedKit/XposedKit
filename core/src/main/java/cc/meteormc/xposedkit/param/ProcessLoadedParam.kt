@@ -5,12 +5,12 @@ import android.os.Bundle
 data class ProcessLoadedParam(
     val processName: String,
     val isSystemServer: Boolean,
-    val hotReloadInfo: HotReloadInfo? = null
+    val reloadInfo: ReloadInfo? = null
 ) {
-    val isHotReload: Boolean
-        get() = hotReloadInfo != null
+    val isReloading: Boolean
+        get() = reloadInfo != null
 
-    data class HotReloadInfo(
+    data class ReloadInfo(
         val extras: Bundle?,
         var savedData: Any?
     ) {
