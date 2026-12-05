@@ -6,5 +6,5 @@ import cc.meteormc.xposedkit.param.reload.ReloadSavedState
 data class ReloadingParam(
     val processName: String,
     val extras: Bundle?,
-    var savedState: ReloadSavedState
+    val savedState: ReloadSavedState
 )
