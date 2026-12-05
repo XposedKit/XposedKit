@@ -20,6 +20,8 @@ import cc.meteormc.xposedkit.param.ReloadingParam
 import cc.meteormc.xposedkit.param.PackageLoadedParam
 import cc.meteormc.xposedkit.param.ProcessLoadedParam
 import cc.meteormc.xposedkit.param.SystemServerStartingParam
+import cc.meteormc.xposedkit.param.reload.ReloadInfo
+import cc.meteormc.xposedkit.param.reload.ReloadSavedState
 import cc.meteormc.xposedkit.util.AtomicBooleanDelegate
 import cc.meteormc.xposedkit.util.ObjectExtras
 import cc.meteormc.xposedkit.util.WeakDelegate
@@ -48,6 +50,12 @@ class LSPosed : Engine, XposedModule() {
         val isFirstPackage: Boolean,
         var context: WeakReference<Application> = WeakReference(null)
     )
+
+    private object InternalSavedStateKeys {
+        val USER_DATA = ReloadSavedState.keyOf<Map<String, Any?>>("userData")
+        val SYSTEM_SERVER_CLASSLOADER = ReloadSavedState.keyOf<ClassLoader?>("systemServerClassLoader")
+        val PACKAGES = ReloadSavedState.keyOf<Map<String, Map<String, Any?>>>("packages")
+    }
 
     private fun registerRuntimePackage(
         packageName: String,
@@ -204,7 +212,7 @@ class LSPosed : Engine, XposedModule() {
         XLog.v(TAG, "Module loaded: processName=${param.processName}, isSystemServer=${param.isSystemServer}")
 
         processName = param.processName
-        val processParam = ProcessLoadedParam(processName, param.isSystemServer)
+        val processParam = ProcessLoadedParam(processName, param.isSystemServer, null)
         XposedKit.withModule { onProcessLoaded(processParam) }
     }
 
@@ -242,35 +250,27 @@ class LSPosed : Engine, XposedModule() {
         val reloadParam = ReloadingParam(
             processName,
             param.extras,
-            null
+            ReloadSavedState()
         )
         if (!XposedKit.withModule { onReloading(reloadParam) }) {
             return false
         }
 
-        // !!IMPORTANT
-        // 下面序列化相关的代码必须严格使用非模块ClassLoader加载的类型
-        // 注意克制使用kt语法 避免编译器生成kt类
-        // 否则会抛异常 且无法在另一个ClassLoader中直接反序列化
-
-        val packages = HashMap<String, Map<String, Any?>>()
-        for ((key, pkg) in appPackages) {
-            val classLoader = pkg.classLoader.get() ?: continue
-            packages[key] = HashMap<String, Any?>().apply {
-                put("classLoader", classLoader)
-                put("appInfo", pkg.appInfo)
-                put("isFirstPackage", pkg.isFirstPackage)
-                put("context", pkg.context.get())
+        val savedState = ReloadSavedState()
+        savedState[InternalSavedStateKeys.USER_DATA] = reloadParam.savedState.asMap()
+        savedState[InternalSavedStateKeys.SYSTEM_SERVER_CLASSLOADER] = systemServerClassLoader
+        savedState[InternalSavedStateKeys.PACKAGES] = HashMap<String, Map<String, Any?>>().apply {
+            for ((key, pkg) in appPackages) {
+                val classLoader = pkg.classLoader.get() ?: continue
+                this[key] = mapOf(
+                    "classLoader" to classLoader,
+                    "appInfo" to pkg.appInfo,
+                    "isFirstPackage" to pkg.isFirstPackage,
+                    "context" to pkg.context.get()
+                )
             }
         }
-
-        param.setSavedInstanceState(
-            HashMap<String, Any?>().apply {
-                put("savedData", reloadParam.savedData)
-                put("systemServerClassLoader", systemServerClassLoader)
-                put("packages", packages)
-            }
-        )
+        param.setSavedInstanceState(savedState.asMap())
 
         // 在此处完成清理操作
         appPackages.clear()
@@ -289,14 +289,7 @@ class LSPosed : Engine, XposedModule() {
 
         processName = param.processName
         val oldHookHandles = param.oldHookHandles
-        val state = param.savedInstanceState as Map<String, Any?>
-        val savedData = state["savedData"]
-        val systemServerClassLoader = state["systemServerClassLoader"] as? ClassLoader?
-        val packages = state["packages"] as? Map<String, Map<String, Any?>>?
-        if (packages == null) {
-            XLog.w(TAG, "No packages found in savedInstanceState, skipping onHotReloaded")
-            return
-        }
+        val savedState = ReloadSavedState.fromMap(param.savedInstanceState as Map<String, Any?>)
 
         val oldHookSize = oldHookHandles.size
         XLog.v(TAG, "Found $oldHookSize old hook handles from previous module code")
@@ -310,16 +303,18 @@ class LSPosed : Engine, XposedModule() {
             val param = ProcessLoadedParam(
                 processName,
                 param.isSystemServer,
-                ProcessLoadedParam.ReloadInfo(
+                ReloadInfo(
                     param.extras,
-                    savedData
+                    ReloadSavedState.fromMap(savedState[InternalSavedStateKeys.USER_DATA])
                 )
             )
             onProcessLoaded(param)
         }
 
-        if (packages.isNotEmpty())
+        val packages = savedState[InternalSavedStateKeys.PACKAGES]
+        if (packages.isNotEmpty()) {
             XLog.v(TAG, "Loading new hooks for ${packages.size} packages")
+        }
         packages.forEach {
             val packageName = it.key
             val wrapper = it.value
@@ -351,6 +346,7 @@ class LSPosed : Engine, XposedModule() {
             }
         }
 
+        val systemServerClassLoader = savedState[InternalSavedStateKeys.SYSTEM_SERVER_CLASSLOADER]
         if (systemServerClassLoader != null) {
             XLog.v(TAG, "Loading new hooks for system server")
             this.systemServerClassLoader = systemServerClassLoader

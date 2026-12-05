@@ -221,7 +221,7 @@ class Xposed : Engine, IXposedHookZygoteInit, IXposedHookLoadPackage {
 
         if (param.processName == "android") {
             XLog.v(TAG, "The process is system_server, calling onSystemServerStarting only")
-            val processParam = ProcessLoadedParam(param.processName, true)
+            val processParam = ProcessLoadedParam(param.processName, true, null)
             val systemParam = SystemServerStartingParam(param.classLoader)
             XposedKit.withModule {
                 onProcessLoaded(processParam)
@@ -233,7 +233,7 @@ class Xposed : Engine, IXposedHookZygoteInit, IXposedHookLoadPackage {
         if (param.isFirstApplication) {
             XLog.v(TAG, "The process is first application, means its a newly started process, calling onProcessLoaded")
             XposedKit.prepare()
-            val processParam = ProcessLoadedParam(param.processName, false)
+            val processParam = ProcessLoadedParam(param.processName, false, null)
             XposedKit.withModule { onProcessLoaded(processParam) }
         }
 
