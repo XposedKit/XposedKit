@@ -311,6 +311,16 @@ class LSPosed : Engine, XposedModule() {
             onProcessLoaded(param)
         }
 
+        val systemServerClassLoader = savedState[InternalSavedStateKeys.SYSTEM_SERVER_CLASSLOADER]
+        if (systemServerClassLoader != null) {
+            XLog.v(TAG, "Loading new hooks for system server")
+            this.systemServerClassLoader = systemServerClassLoader
+            XposedKit.withModule {
+                val param = SystemServerStartingParam(systemServerClassLoader)
+                onSystemServerStarting(param)
+            }
+        }
+
         val packages = savedState[InternalSavedStateKeys.PACKAGES]
         if (packages.isNotEmpty()) {
             XLog.v(TAG, "Loading new hooks for ${packages.size} packages")
@@ -343,16 +353,6 @@ class LSPosed : Engine, XposedModule() {
                     isFirstPackage
                 )
                 onPackageLoaded(param)
-            }
-        }
-
-        val systemServerClassLoader = savedState[InternalSavedStateKeys.SYSTEM_SERVER_CLASSLOADER]
-        if (systemServerClassLoader != null) {
-            XLog.v(TAG, "Loading new hooks for system server")
-            this.systemServerClassLoader = systemServerClassLoader
-            XposedKit.withModule {
-                val param = SystemServerStartingParam(systemServerClassLoader)
-                onSystemServerStarting(param)
             }
         }
 
