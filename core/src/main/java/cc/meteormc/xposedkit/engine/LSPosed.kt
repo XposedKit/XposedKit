@@ -308,11 +308,6 @@ class LSPosed : Engine, XposedModule() {
         packages.forEach {
             val pkg = PackageSnapshot.fromState(it)
             loadedPackages += pkg
-
-            if (pkg.context != null) {
-                XposedKit.attachedApplications[pkg.packageName] = pkg.context
-            }
-
             XposedKit.withModule {
                 val param = PackageLoadedParam(
                     processName,
@@ -324,6 +319,9 @@ class LSPosed : Engine, XposedModule() {
                     isSystemServer
                 )
                 onPackageLoaded(param)
+            }
+            pkg.application?.let { app ->
+                XposedKit.onApplicationAttached(app)
             }
         }
 
@@ -402,7 +400,7 @@ class LSPosed : Engine, XposedModule() {
             private val KEY_APP_INFO = ReloadSavedState.keyOf<ApplicationInfo>("app_info")
             private val KEY_ACF = ReloadSavedState.keyOf<AppComponentFactory?>("acf")
             private val KEY_IS_FIRST_PACKAGE = ReloadSavedState.keyOf<Boolean>("is_first_package")
-            private val KEY_CONTEXT = ReloadSavedState.keyOf<Application?>("context")
+            private val KEY_APPLICATION = ReloadSavedState.keyOf<Application?>("application")
 
             fun fromState(state: Map<String, Any?>): PackageSnapshot {
                 val state = ReloadSavedState.fromMap(state)
@@ -413,12 +411,12 @@ class LSPosed : Engine, XposedModule() {
                     state[KEY_ACF],
                     state[KEY_IS_FIRST_PACKAGE]
                 ).apply {
-                    context = state[KEY_CONTEXT]
+                    application = state[KEY_APPLICATION]
                 }
             }
         }
 
-        var context by WeakDelegate<Application>()
+        var application by WeakDelegate<Application>()
 
         fun toState(): Map<String, Any?>? {
             val currentLoader = classLoader.get() ?: return null
@@ -428,7 +426,7 @@ class LSPosed : Engine, XposedModule() {
             state[KEY_APP_INFO] = appInfo
             state[KEY_ACF] = acf
             state[KEY_IS_FIRST_PACKAGE] = isFirstPackage
-            state[KEY_CONTEXT] = context
+            state[KEY_APPLICATION] = application
             return state.asMap()
         }
     }

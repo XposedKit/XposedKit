@@ -34,7 +34,7 @@ object XposedKit {
     const val PROP_API_PROTECTION = 1L shl 2
 
     internal lateinit var engine: Engine
-    internal val attachedApplications = WeakHashMap<String, Application>()
+    private val attachedApplications = WeakHashMap<String, Application>()
     private val appAttachListeners = ConcurrentHashMap<String, MutableSet<(Application) -> Unit>>()
 
     internal fun init(engine: Engine) {
@@ -65,15 +65,17 @@ object XposedKit {
             HookType.AFTER,
             InvokeCallback.PRIORITY_HIGHEST
         ) {
-            val application = it.instance<Application>()
-            attachedApplications[application.packageName] = application
+            onApplicationAttached(it.instance())
+        }
+    }
 
-            val listeners = appAttachListeners.remove(application.packageName) ?: return@hook
-            synchronized(listeners) {
-                listeners.toList()
-            }.forEach { listener ->
-                listener(application)
-            }
+    internal fun onApplicationAttached(application: Application) {
+        attachedApplications[application.packageName] = application
+        val listeners = appAttachListeners.remove(application.packageName) ?: return
+        synchronized(listeners) {
+            listeners.toList()
+        }.forEach { listener ->
+            listener(application)
         }
     }
 
