@@ -5,7 +5,7 @@ import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
 class WeakDelegate<T>(initial: T? = null) : ReadWriteProperty<Any?, T?> {
-    private var ref = WeakReference(initial)
+    private var ref = WeakReference<T & Any>(initial)
 
     override fun getValue(
         thisRef: Any?,
