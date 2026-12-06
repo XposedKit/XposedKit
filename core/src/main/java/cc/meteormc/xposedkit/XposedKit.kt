@@ -71,7 +71,7 @@ object XposedKit {
         }
     }
 
-    internal fun <T> withModule(block: XposedModule.() -> T): T {
+    internal inline fun <T> withModule(block: XposedModule.() -> T): T {
         return block(moduleInstance)
     }
 

@@ -243,7 +243,8 @@ class Xposed : Engine, IXposedHookZygoteInit, IXposedHookLoadPackage {
             param.classLoader,
             param.appInfo,
             null,
-            isFirstApplication
+            isFirstApplication,
+            isSystemServer
         )
         XposedKit.withModule { onPackageLoaded(packageParam) }
     }

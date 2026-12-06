@@ -1,5 +1,6 @@
 package cc.meteormc.xposedkit.engine
 
+import android.app.AppComponentFactory
 import android.app.Application
 import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
@@ -10,15 +11,14 @@ import androidx.annotation.RequiresApi
 import cc.meteormc.xposedkit.XLog
 import cc.meteormc.xposedkit.XposedKit
 import cc.meteormc.xposedkit.XposedKit.TAG
-import cc.meteormc.xposedkit.engine.LSPosed.HookIdentifier.Companion.toId
 import cc.meteormc.xposedkit.hook.HookHandle
 import cc.meteormc.xposedkit.hook.HookType
 import cc.meteormc.xposedkit.hook.InvokeCallback
 import cc.meteormc.xposedkit.hook.InvokeInfo
 import cc.meteormc.xposedkit.nativelib.NativeBridge
-import cc.meteormc.xposedkit.param.ReloadingParam
 import cc.meteormc.xposedkit.param.PackageLoadedParam
 import cc.meteormc.xposedkit.param.ProcessLoadedParam
+import cc.meteormc.xposedkit.param.ReloadingParam
 import cc.meteormc.xposedkit.param.SystemServerStartingParam
 import cc.meteormc.xposedkit.param.reload.ReloadInfo
 import cc.meteormc.xposedkit.param.reload.ReloadSavedState
@@ -38,40 +38,13 @@ import java.util.concurrent.ConcurrentHashMap
 
 @RequiresApi(Build.VERSION_CODES.O)
 class LSPosed : Engine, XposedModule() {
+    private var isSystemServer = false
     private lateinit var processName: String
+
     private var isReloading by AtomicBooleanDelegate(false)
-    private var systemServerClassLoader by WeakDelegate<ClassLoader>()
+    private val loadedPackages = mutableListOf<PackageSnapshot>()
+    private var systemServerSnapshot: SystemServerSnapshot? = null
     private var previousHookHandles = ConcurrentHashMap<Member, MutableList<XposedInterface.HookHandle>>()
-    private val appPackages = mutableMapOf<String, RuntimePackage>()
-
-    private data class RuntimePackage(
-        val classLoader: WeakReference<ClassLoader>,
-        val appInfo: ApplicationInfo,
-        val isFirstPackage: Boolean,
-        var context: WeakReference<Application> = WeakReference(null)
-    )
-
-    private object InternalSavedStateKeys {
-        val USER_DATA = ReloadSavedState.keyOf<Map<String, Any?>>("userData")
-        val SYSTEM_SERVER_CLASSLOADER = ReloadSavedState.keyOf<ClassLoader?>("systemServerClassLoader")
-        val PACKAGES = ReloadSavedState.keyOf<Map<String, Map<String, Any?>>>("packages")
-    }
-
-    private fun registerRuntimePackage(
-        packageName: String,
-        classLoader: ClassLoader,
-        appInfo: ApplicationInfo,
-        isFirstPackage: Boolean
-    ) {
-        appPackages[packageName] = RuntimePackage(
-            WeakReference(classLoader),
-            appInfo,
-            isFirstPackage
-        )
-        XposedKit.registerAppAttachListener(packageName) {
-            appPackages[packageName]?.context = WeakReference(it)
-        }
-    }
 
     override fun getModuleSource(): String {
         return moduleApplicationInfo.sourceDir
@@ -209,30 +182,41 @@ class LSPosed : Engine, XposedModule() {
     override fun onModuleLoaded(param: XposedModuleInterface.ModuleLoadedParam) {
         XposedKit.init(this)
         XposedKit.prepare()
-        XLog.v(TAG, "Module loaded: processName=${param.processName}, isSystemServer=${param.isSystemServer}")
 
         processName = param.processName
-        val processParam = ProcessLoadedParam(processName, param.isSystemServer, null)
+        isSystemServer = param.isSystemServer
+        XLog.v(TAG, "Module loaded: processName=$processName, isSystemServer=$isSystemServer")
+
+        val processParam = ProcessLoadedParam(processName, isSystemServer, null)
         XposedKit.withModule { onProcessLoaded(processParam) }
     }
 
     @Keep
     override fun onPackageReady(param: XposedModuleInterface.PackageReadyParam) {
-        XLog.v(TAG, "Package ready: packageName=${param.packageName}, isFirstPackage=${param.isFirstPackage}")
+        val packageName = param.packageName
+        val isFirstPackage = param.isFirstPackage
+        XLog.v(TAG, "Package ready: packageName=${packageName}, isFirstPackage=${isFirstPackage}")
+
+        val classLoader = param.classLoader
+        val applicationInfo = param.applicationInfo
+        val acf = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) param.appComponentFactory else null
         val packageParam = PackageLoadedParam(
             processName,
-            param.packageName,
-            param.classLoader,
-            param.applicationInfo,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) param.appComponentFactory else null,
-            param.isFirstPackage
+            packageName,
+            classLoader,
+            applicationInfo,
+            acf,
+            isFirstPackage,
+            isSystemServer
         )
         XposedKit.withModule { onPackageLoaded(packageParam) }
-        registerRuntimePackage(
-            param.packageName,
-            param.classLoader,
-            param.applicationInfo,
-            param.isFirstPackage
+
+        loadedPackages += PackageSnapshot(
+            packageName,
+            WeakReference(classLoader),
+            applicationInfo,
+            acf,
+            isFirstPackage
         )
     }
 
@@ -241,7 +225,9 @@ class LSPosed : Engine, XposedModule() {
         XLog.v(TAG, "System server starting")
         val systemParam = SystemServerStartingParam(param.classLoader)
         XposedKit.withModule { onSystemServerStarting(systemParam) }
-        systemServerClassLoader = param.classLoader
+        systemServerSnapshot = SystemServerSnapshot(
+            WeakReference(param.classLoader)
+        )
     }
 
     @Keep
@@ -258,22 +244,12 @@ class LSPosed : Engine, XposedModule() {
 
         val savedState = ReloadSavedState()
         savedState[InternalSavedStateKeys.USER_DATA] = reloadParam.savedState.asMap()
-        savedState[InternalSavedStateKeys.SYSTEM_SERVER_CLASSLOADER] = systemServerClassLoader
-        savedState[InternalSavedStateKeys.PACKAGES] = HashMap<String, Map<String, Any?>>().apply {
-            for ((key, pkg) in appPackages) {
-                val classLoader = pkg.classLoader.get() ?: continue
-                this[key] = mapOf(
-                    "classLoader" to classLoader,
-                    "appInfo" to pkg.appInfo,
-                    "isFirstPackage" to pkg.isFirstPackage,
-                    "context" to pkg.context.get()
-                )
-            }
-        }
+        savedState[InternalSavedStateKeys.LOADED_PACKAGES] = loadedPackages.mapNotNull { it.toState() }
+        savedState[InternalSavedStateKeys.SYSTEM_SERVER_SNAPSHOT] = systemServerSnapshot?.toState()
         param.setSavedInstanceState(savedState.asMap())
 
         // 在此处完成清理操作
-        appPackages.clear()
+        loadedPackages.clear()
         ObjectExtras.cleanup()
         if (NativeBridge.isLoaded) {
             NativeBridge.Cleanup()
@@ -288,6 +264,7 @@ class LSPosed : Engine, XposedModule() {
         XLog.v(TAG, "Hot reloaded: extras=${param.extras}, processName=${param.processName}, isSystemServer=${param.isSystemServer}")
 
         processName = param.processName
+        isSystemServer = param.isSystemServer
         val oldHookHandles = param.oldHookHandles
         val savedState = ReloadSavedState.fromMap(param.savedInstanceState as Map<String, Any?>)
 
@@ -311,46 +288,40 @@ class LSPosed : Engine, XposedModule() {
             onProcessLoaded(param)
         }
 
-        val systemServerClassLoader = savedState[InternalSavedStateKeys.SYSTEM_SERVER_CLASSLOADER]
-        if (systemServerClassLoader != null) {
+        val systemServerSnapshot = savedState[InternalSavedStateKeys.SYSTEM_SERVER_SNAPSHOT]
+        if (systemServerSnapshot != null) {
             XLog.v(TAG, "Loading new hooks for system server")
-            this.systemServerClassLoader = systemServerClassLoader
+            val snapshot = SystemServerSnapshot.fromState(systemServerSnapshot)
+            this.systemServerSnapshot = snapshot
             XposedKit.withModule {
-                val param = SystemServerStartingParam(systemServerClassLoader)
+                val param = SystemServerStartingParam(
+                    snapshot.classLoader.get() ?: return@withModule
+                )
                 onSystemServerStarting(param)
             }
         }
 
-        val packages = savedState[InternalSavedStateKeys.PACKAGES]
+        val packages = savedState[InternalSavedStateKeys.LOADED_PACKAGES]
         if (packages.isNotEmpty()) {
             XLog.v(TAG, "Loading new hooks for ${packages.size} packages")
         }
         packages.forEach {
-            val packageName = it.key
-            val wrapper = it.value
-            val classLoader = wrapper["classLoader"] as ClassLoader
-            val appInfo = wrapper["appInfo"] as ApplicationInfo
-            val isFirstPackage = wrapper["isFirstPackage"] as Boolean
-            val context = wrapper["context"] as Application?
-            if (context != null) {
-                XposedKit.attachedApplications[packageName] = context
-            }
+            val pkg = PackageSnapshot.fromState(it)
+            loadedPackages += pkg
 
-            registerRuntimePackage(
-                packageName,
-                classLoader,
-                appInfo,
-                isFirstPackage
-            )
+            if (pkg.context != null) {
+                XposedKit.attachedApplications[pkg.packageName] = pkg.context
+            }
 
             XposedKit.withModule {
                 val param = PackageLoadedParam(
                     processName,
-                    packageName,
-                    classLoader,
-                    appInfo,
-                    null,
-                    isFirstPackage
+                    pkg.packageName,
+                    pkg.classLoader.get() ?: return@withModule,
+                    pkg.appInfo,
+                    pkg.acf,
+                    pkg.isFirstPackage,
+                    isSystemServer
                 )
                 onPackageLoaded(param)
             }
@@ -361,25 +332,149 @@ class LSPosed : Engine, XposedModule() {
             XLog.v(TAG, "Replaced ${oldHookSize - size} old hook handles")
             if (isEmpty()) {
                 XLog.v(TAG, "All old hook handles have been replaced")
-                return
+                return@apply
             }
 
-            XLog.v(TAG, "$size old hook handles remain that were not replaced:\n" +
-                    joinToString("", limit = 5, truncated = "\t... ${size - 5} more") { "\t- ${it.executable}<${it.id}>\n" })
-        }.forEach {
-            // 清除剩余的没有被替换的旧Hook
-            it.unhook()
+            val remainMessage = joinToString(
+                separator = "",
+                prefix = "\n",
+                limit = 5,
+                truncated = "\t... ${size - 5} more",
+                transform = { "\t- ${it.executable}<${it.id}>\n" }
+            )
+            XLog.v(TAG, "$size old hook handles remain that were not replaced: $remainMessage")
+            forEach {
+                // 清除剩余的没有被替换的旧Hook
+                it.unhook()
+            }
         }
         previousHookHandles.clear()
     }
 
-    private fun Member.toInvoker(): XposedInterface.Invoker<out XposedInterface.Invoker<*, out Executable>, out Executable> {
+    private fun Member.toInvoker(): XposedInterface.Invoker<*, out Executable> {
         return when (this) {
             is Method -> getInvoker(this)
             is Constructor<*> -> getInvoker(this)
             else -> {
                 throw IllegalArgumentException("Member must be an Executable in LSPosed framework")
             }
+        }
+    }
+
+    private object InternalSavedStateKeys {
+        val USER_DATA = ReloadSavedState.keyOf<Map<String, Any?>>("user_data")
+        val LOADED_PACKAGES = ReloadSavedState.keyOf<List<Map<String, Any?>>>("loaded_packages")
+        val SYSTEM_SERVER_SNAPSHOT = ReloadSavedState.keyOf<Map<String, Any?>?>("system_server_snapshot")
+    }
+
+    private data class SystemServerSnapshot(
+        val classLoader: WeakReference<ClassLoader>
+    ) {
+        companion object {
+            private val KEY_CLASS_LOADER = ReloadSavedState.keyOf<ClassLoader>("class_loader")
+
+            fun fromState(state: Map<String, Any?>): SystemServerSnapshot {
+                val state = ReloadSavedState.fromMap(state)
+                return SystemServerSnapshot(
+                    WeakReference(state[KEY_CLASS_LOADER])
+                )
+            }
+        }
+
+        fun toState(): Map<String, Any?>? {
+            val currentLoader = classLoader.get() ?: return null
+            val state = ReloadSavedState()
+            state[KEY_CLASS_LOADER] = currentLoader
+            return state.asMap()
+        }
+    }
+
+    private data class PackageSnapshot(
+        val packageName: String,
+        val classLoader: WeakReference<ClassLoader>,
+        val appInfo: ApplicationInfo,
+        val acf: AppComponentFactory?,
+        val isFirstPackage: Boolean
+    ) {
+        companion object {
+            private val KEY_PACKAGE_NAME = ReloadSavedState.keyOf<String>("package_name")
+            private val KEY_CLASS_LOADER = ReloadSavedState.keyOf<ClassLoader>("class_loader")
+            private val KEY_APP_INFO = ReloadSavedState.keyOf<ApplicationInfo>("app_info")
+            private val KEY_ACF = ReloadSavedState.keyOf<AppComponentFactory?>("acf")
+            private val KEY_IS_FIRST_PACKAGE = ReloadSavedState.keyOf<Boolean>("is_first_package")
+            private val KEY_CONTEXT = ReloadSavedState.keyOf<Application?>("context")
+
+            fun fromState(state: Map<String, Any?>): PackageSnapshot {
+                val state = ReloadSavedState.fromMap(state)
+                return PackageSnapshot(
+                    state[KEY_PACKAGE_NAME],
+                    WeakReference(state[KEY_CLASS_LOADER]),
+                    state[KEY_APP_INFO],
+                    state[KEY_ACF],
+                    state[KEY_IS_FIRST_PACKAGE]
+                ).apply {
+                    context = state[KEY_CONTEXT]
+                }
+            }
+        }
+
+        var context by WeakDelegate<Application>()
+
+        fun toState(): Map<String, Any?>? {
+            val currentLoader = classLoader.get() ?: return null
+            val state = ReloadSavedState()
+            state[KEY_PACKAGE_NAME] = packageName
+            state[KEY_CLASS_LOADER] = currentLoader
+            state[KEY_APP_INFO] = appInfo
+            state[KEY_ACF] = acf
+            state[KEY_IS_FIRST_PACKAGE] = isFirstPackage
+            state[KEY_CONTEXT] = context
+            return state.asMap()
+        }
+    }
+
+    private data class HookIdentifier(
+        val type: HookType,
+        val priority: Int,
+        val random: String = generateRandomString()
+    ) {
+        companion object {
+            private val sr = SecureRandom()
+
+            fun fromId(id: String): HookIdentifier? {
+                val split = id.split(':')
+                val type = runCatching { split.getOrNull(0)?.let { HookType.valueOf(it) } }.getOrNull() ?: return null
+                val priority = split.getOrNull(1)?.toIntOrNull() ?: return null
+                val random = split.getOrNull(2).orEmpty().ifBlank { generateRandomString() }
+                return HookIdentifier(type, priority, random)
+            }
+
+            private fun generateRandomString(): String {
+                val bytes = ByteArray(16)
+                sr.nextBytes(bytes)
+                return bytes.joinToString("") { "%02x".format(it) }
+            }
+        }
+
+        fun toId(): String {
+            return "${type.name}:$priority:$random"
+        }
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is HookIdentifier) return false
+
+            if (type != other.type) return false
+            if (priority != other.priority) return false
+
+            return true
+        }
+
+        override fun hashCode(): Int {
+            var result = 1
+            result = 31 * result + type.ordinal
+            result = 31 * result + priority
+            return result
         }
     }
 
@@ -428,51 +523,6 @@ class LSPosed : Engine, XposedModule() {
                     else info.result
                 }
             }
-        }
-    }
-
-    private data class HookIdentifier(
-        val type: HookType,
-        val priority: Int,
-        val random: String = generateRandomString()
-    ) {
-        companion object {
-            private val sr = SecureRandom()
-
-            fun fromId(id: String): HookIdentifier? {
-                val split = id.split(':')
-                val type = runCatching { split.getOrNull(0)?.let { HookType.valueOf(it) } }.getOrNull() ?: return null
-                val priority = split.getOrNull(1)?.toIntOrNull() ?: return null
-                val random = split.getOrNull(2).orEmpty().ifBlank { generateRandomString() }
-                return HookIdentifier(type, priority, random)
-            }
-
-            fun HookIdentifier.toId(): String {
-                return "${type.name}:$priority:$random"
-            }
-
-            private fun generateRandomString(): String {
-                val bytes = ByteArray(16)
-                sr.nextBytes(bytes)
-                return bytes.joinToString("") { "%02x".format(it) }
-            }
-        }
-
-        override fun equals(other: Any?): Boolean {
-            if (this === other) return true
-            if (other !is HookIdentifier) return false
-
-            if (type != other.type) return false
-            if (priority != other.priority) return false
-
-            return true
-        }
-
-        override fun hashCode(): Int {
-            var result = 1
-            result = 31 * result + type.ordinal
-            result = 31 * result + priority
-            return result
         }
     }
 }

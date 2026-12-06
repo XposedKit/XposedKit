@@ -9,5 +9,6 @@ data class PackageLoadedParam(
     val classLoader: ClassLoader,
     val appInfo: ApplicationInfo,
     val componentFactory: AppComponentFactory?,
-    val isFirstPackage: Boolean
+    val isFirstPackage: Boolean,
+    val isSystemServer: Boolean
 )
