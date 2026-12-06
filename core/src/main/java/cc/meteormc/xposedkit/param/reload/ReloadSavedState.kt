@@ -4,7 +4,7 @@ package cc.meteormc.xposedkit.param.reload
 class ReloadSavedState {
     companion object {
         inline fun <reified T> keyOf(name: String): Key<T> {
-            if (T::class.javaClass.classLoader == this.javaClass.classLoader) {
+            if (T::class.java.classLoader == this.javaClass.classLoader) {
                 throw IllegalArgumentException("ReloadSavedState value types must not be loaded by the module's class loader!")
             }
 
