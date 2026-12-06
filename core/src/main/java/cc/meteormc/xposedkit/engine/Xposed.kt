@@ -122,7 +122,7 @@ class Xposed : Engine, IXposedHookZygoteInit, IXposedHookLoadPackage {
             override fun isSynthetic() = false
         }
 
-        if (!NativeBridge.isLoaded) {
+        if (!NativeBridge.isAvailable) {
             throw IllegalStateException("NativeBridge is not available!")
         }
 
@@ -143,7 +143,7 @@ class Xposed : Engine, IXposedHookZygoteInit, IXposedHookLoadPackage {
             throw IllegalArgumentException("Member must be a Constructor or Method!")
         }
 
-        if (!NativeBridge.isLoaded) {
+        if (!NativeBridge.isAvailable) {
             var result: Any? = obj
             val builder = StringBuilder("NativeBridge is not available!")
             if (member is Method) {

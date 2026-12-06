@@ -241,7 +241,7 @@ object RuntimeXmlResource {
     }
 
     fun create(element: XmlElement.() -> Unit): XmlResourceParser {
-        if (!NativeBridge.isLoaded) {
+        if (!NativeBridge.isAvailable) {
             throw IllegalStateException("NativeBridge is not available!")
         }
 

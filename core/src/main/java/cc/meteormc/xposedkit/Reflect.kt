@@ -565,7 +565,7 @@ fun Member.dexReference(): String {
 }
 
 fun <T : Any> Class<T>.allocate(): T {
-    if (!NativeBridge.isLoaded) {
+    if (!NativeBridge.isAvailable) {
         throw IllegalStateException("NativeBridge is not available!")
     }
 
@@ -573,7 +573,7 @@ fun <T : Any> Class<T>.allocate(): T {
 }
 
 fun <T : Any> Class<T>.findInstances(assignable: Boolean = true): List<T> {
-    if (!NativeBridge.isLoaded) {
+    if (!NativeBridge.isAvailable) {
         return emptyList()
     }
 

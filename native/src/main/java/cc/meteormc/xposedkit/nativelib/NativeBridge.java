@@ -10,16 +10,20 @@ import java.lang.reflect.Member;
 @Keep
 @SuppressWarnings("JavaJniMissingFunction")
 public class NativeBridge {
-    public static boolean isLoaded = false;
-    public static UnsatisfiedLinkError error;
+    public static boolean isAvailable = false;
+    private static Throwable exception;
 
     static {
         try {
             System.loadLibrary("xposedkit");
-            isLoaded = true;
-        } catch (UnsatisfiedLinkError e) {
-            error = e;
+            isAvailable = true;
+        } catch (Throwable e) {
+            exception = e;
         }
+    }
+
+    public static Throwable getException() {
+        return exception;
     }
 
     public static native void Init();

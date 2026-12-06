@@ -44,15 +44,17 @@ object XposedKit {
         val module = moduleInstance
         XLog.d(TAG, "Found XposedModule implementation: ${module::class.java.name}")
         XLog.d(TAG, "Initializing XposedKit with engine: ${engine::class.java.name}")
-        if (NativeBridge.isLoaded) {
+        if (NativeBridge.isAvailable) {
             NativeBridge.Init()
         } else {
+            val exception = NativeBridge.getException()
             XLog.w(
                 TAG,
                 "Unable to load XposedKit native library. " +
-                        "Make sure the native library for the current ABI is included and libxposedkit.so has not been excluded, " +
+                        "Make sure the native library for the current ABI is included " +
+                        "and libxposedkit.so has not been excluded, " +
                         "some features may not work properly!",
-                NativeBridge.error
+                exception
             )
         }
     }

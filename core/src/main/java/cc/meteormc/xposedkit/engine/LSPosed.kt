@@ -251,7 +251,7 @@ class LSPosed : Engine, XposedModule() {
         // 在此处完成清理操作
         loadedPackages.clear()
         ObjectExtras.cleanup()
-        if (NativeBridge.isLoaded) {
+        if (NativeBridge.isAvailable) {
             NativeBridge.Cleanup()
         }
         return true
