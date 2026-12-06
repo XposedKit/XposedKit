@@ -33,6 +33,9 @@ object XLog {
         }
 
         records.addLast(record)
+        while (XposedKit.maxLogRecords >= 0 && records.size > XposedKit.maxLogRecords) {
+            records.removeFirst()
+        }
     }
 
     data class LogRecord(

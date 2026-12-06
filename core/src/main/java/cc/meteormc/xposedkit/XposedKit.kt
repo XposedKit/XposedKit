@@ -33,6 +33,9 @@ object XposedKit {
     const val PROP_CAP_REMOTE = 1L shl 1
     const val PROP_API_PROTECTION = 1L shl 2
 
+    var maxLogRecords = 1024
+    var warnOnMissingNative = false
+
     internal lateinit var engine: Engine
     private val attachedApplications = WeakHashMap<String, Application>()
     private val appAttachListeners = ConcurrentHashMap<String, MutableSet<(Application) -> Unit>>()
@@ -48,14 +51,16 @@ object XposedKit {
             NativeBridge.Init()
         } else {
             val exception = NativeBridge.getException()
-            XLog.w(
-                TAG,
-                "Unable to load XposedKit native library. " +
-                        "Make sure the native library for the current ABI is included " +
-                        "and libxposedkit.so has not been excluded, " +
-                        "some features may not work properly!",
-                exception
-            )
+            if (warnOnMissingNative && exception is UnsatisfiedLinkError) {
+                XLog.w(
+                    TAG,
+                    "Unable to load XposedKit native library. " +
+                            "Make sure the native library for the current ABI is included " +
+                            "and libxposedkit.so has not been excluded, " +
+                            "some features may not work properly!",
+                    exception
+                )
+            }
         }
     }
 
