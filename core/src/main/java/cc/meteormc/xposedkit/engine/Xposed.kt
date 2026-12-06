@@ -212,38 +212,38 @@ class Xposed : Engine, IXposedHookZygoteInit, IXposedHookLoadPackage {
 
     @Keep
     override fun handleLoadPackage(param: XC_LoadPackage.LoadPackageParam) {
-        XLog.v(TAG, "Package loaded: processName=${param.processName}, packageName=${param.packageName}, isFirstApplication=${param.isFirstApplication}")
+        val processName = param.processName
+        val packageName = param.packageName
+        val isFirstApplication = param.isFirstApplication
+        XLog.v(TAG, "Package loaded: processName=$processName, packageName=$packageName, isFirstApplication=$isFirstApplication")
 
-        if (param.packageName == XposedKit.modulePackageName) {
-            XLog.d(TAG, "Skipping module package: ${param.packageName}")
+        if (packageName == XposedKit.modulePackageName) {
+            XLog.d(TAG, "Skipping module package: $packageName")
             return
         }
 
-        if (param.processName == "android") {
-            XLog.v(TAG, "The process is system_server, calling onSystemServerStarting only")
-            val processParam = ProcessLoadedParam(param.processName, true, null)
-            val systemParam = SystemServerStartingParam(param.classLoader)
-            XposedKit.withModule {
-                onProcessLoaded(processParam)
-                onSystemServerStarting(systemParam)
-            }
-            return
-        }
-
-        if (param.isFirstApplication) {
-            XLog.v(TAG, "The process is first application, means its a newly started process, calling onProcessLoaded")
+        val isSystemServer = processName == "android"
+        if (isFirstApplication) {
+            XLog.v(TAG, "A newly started process, calling onProcessLoaded")
             XposedKit.prepare()
-            val processParam = ProcessLoadedParam(param.processName, false, null)
+            val processParam = ProcessLoadedParam(processName, isSystemServer, null)
             XposedKit.withModule { onProcessLoaded(processParam) }
+
+            if (isSystemServer) {
+                XLog.v(TAG, "The process is system_server, calling onSystemServerStarting")
+                val systemParam = SystemServerStartingParam(param.classLoader)
+                XposedKit.withModule { onSystemServerStarting(systemParam) }
+                return
+            }
         }
 
         val packageParam = PackageLoadedParam(
-            param.processName,
-            param.packageName,
+            processName,
+            packageName,
             param.classLoader,
             param.appInfo,
             null,
-            param.isFirstApplication
+            isFirstApplication
         )
         XposedKit.withModule { onPackageLoaded(packageParam) }
     }
