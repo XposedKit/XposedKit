@@ -179,24 +179,15 @@ class Xposed : Engine, IXposedHookZygoteInit, IXposedHookLoadPackage {
 
     override fun printLog(log: XLog.LogRecord) {
         val level = when (log.priority) {
-            Log.VERBOSE -> "VERBOSE"
-            Log.DEBUG -> "DEBUG"
-            Log.INFO -> "INFO"
-            Log.WARN -> "WARN"
-            Log.ERROR -> "ERROR"
-            Log.ASSERT -> "ASSERT"
+            Log.VERBOSE -> "V"
+            Log.DEBUG -> "D"
+            Log.INFO -> "I"
+            Log.WARN -> "W"
+            Log.ERROR -> "E"
+            Log.ASSERT -> "A"
             else -> ""
         }
-        val values = mapOf(
-            "level" to level,
-            "level_short" to (level.firstOrNull() ?: "").toString(),
-            "module_package" to XposedKit.modulePackageName,
-            "tag" to log.tag,
-            "message" to log.message
-        )
-        var formated = "%(\\w+)%".toRegex().replace(XLog.pattern) {
-            values[it.groupValues[1]] ?: it.value
-        }
+        var formated = "(${XposedKit.modulePackageName})[${level}|${log.tag}] ${log.message}"
         if (log.exception != null) {
             formated += "\n${Log.getStackTraceString(log.exception)}"
         }
