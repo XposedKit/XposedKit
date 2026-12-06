@@ -39,6 +39,10 @@ object XposedKit {
 
     internal fun init(engine: Engine) {
         this.engine = engine
+
+        // 提前加载模块实现 以便执行一些自定义逻辑
+        val module = moduleInstance
+        XLog.d(TAG, "Found XposedModule implementation: ${module::class.java.name}")
         XLog.d(TAG, "Initializing XposedKit with engine: ${engine::class.java.name}")
         if (NativeBridge.isLoaded) {
             NativeBridge.Init()
@@ -190,12 +194,7 @@ object XposedKit {
             }
         }
 
-        if (result != null) {
-            XLog.d(TAG, "Found XposedModule implementation: ${result::class.java.name}")
-            return@lazy result
-        }
-
-        throw IllegalStateException("No valid XposedModule implementation found!")
+        result ?: throw IllegalStateException("No valid XposedModule implementation found!")
     }
 
     internal val parsedModulePackage by lazy {
