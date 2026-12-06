@@ -241,6 +241,10 @@ object RuntimeXmlResource {
     }
 
     fun create(element: XmlElement.() -> Unit): XmlResourceParser {
+        if (!NativeBridge.isLoaded) {
+            throw IllegalStateException("NativeBridge is not available!")
+        }
+
         val xml = XmlElement().apply(element)
         xml.check()
 
