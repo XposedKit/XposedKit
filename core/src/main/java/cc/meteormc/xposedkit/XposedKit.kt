@@ -191,7 +191,7 @@ object XposedKit {
                 continue
             }
 
-            val reflect = classLoader.typedReflect<XposedModule>(service)
+            val reflect = service.reflectT<XposedModule>(classLoader)
             if (reflect == null) {
                 XLog.w(TAG, "XposedModule implementation $service not found, skipping it")
                 continue

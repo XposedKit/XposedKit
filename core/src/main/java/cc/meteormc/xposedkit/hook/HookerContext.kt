@@ -5,7 +5,7 @@ package cc.meteormc.xposedkit.hook
 import cc.meteormc.xposedkit.Reflect
 import cc.meteormc.xposedkit.XposedKit
 import cc.meteormc.xposedkit.reflect
-import cc.meteormc.xposedkit.typedReflect
+import cc.meteormc.xposedkit.reflectT
 import java.lang.reflect.Member
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind
@@ -19,20 +19,20 @@ open class HookerContext(
     inline val String.clazz: Class<*>?
         get() = reflect?.type
     inline val String.reflect: Reflect<*>?
-        get() = classLoader.reflect(this)
+        get() = reflect(classLoader)
 
     inline fun <R> String.reflect(block: Reflect<*>.() -> R): R? {
         contract {
             callsInPlace(block, InvocationKind.AT_MOST_ONCE)
         }
-        return classLoader.reflect(this, block)
+        return reflect(classLoader, block)
     }
 
-    inline fun <T : Any, R> String.typedReflect(block: Reflect<T>.() -> R): R? {
+    inline fun <T : Any, R> String.reflectT(block: Reflect<T>.() -> R): R? {
         contract {
             callsInPlace(block, InvocationKind.AT_MOST_ONCE)
         }
-        return classLoader.typedReflect(this, block)
+        return reflectT(classLoader, block)
     }
 
     fun Member.hookBefore(priority: Int = InvokeCallback.PRIORITY_NORMAL, callback: InvokeCallback): HookHandle {

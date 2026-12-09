@@ -49,10 +49,9 @@ open class ModuleContextWrapper(
             }
 
         private val sImplClass by lazy {
-            Context::class.java
-                .classLoader!!
-                .reflect("android.app.ContextImpl")
-                ?.type
+            "android.app.ContextImpl".reflect(Context::class.java.classLoader!!) {
+                type
+            }
         }
 
         private fun findContextImpl(wrapper: Context): Context? {

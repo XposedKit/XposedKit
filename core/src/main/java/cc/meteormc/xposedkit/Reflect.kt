@@ -5,7 +5,6 @@ package cc.meteormc.xposedkit
 
 import android.os.Build
 import cc.meteormc.xposedkit.nativelib.NativeBridge
-import cc.meteormc.xposedkit.util.Primitives
 import cc.meteormc.xposedkit.util.UnsafeMemory
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import sun.misc.Unsafe
@@ -46,64 +45,84 @@ inline fun <T : Any, R> KClass<T>.reflect(block: Reflect<T>.() -> R): R {
     return this.java.reflect(block)
 }
 
-fun ClassLoader.reflect(className: String): Reflect<*>? {
-    fun tryLoad(name: String): Class<*> {
-        val clazz = Primitives.getAbbreviation(name)?.let {
-            loadClass("[$it").componentType
+fun String.reflect(classLoader: ClassLoader): Reflect<*>? {
+    return classLoader.findReflect(this)
+}
+
+fun <T : Any> String.reflectT(classLoader: ClassLoader): Reflect<T>? {
+    return classLoader.findReflect(this) as Reflect<T>?
+}
+
+inline fun <R> String.reflect(classLoader: ClassLoader, block: Reflect<*>.() -> R): R? {
+    contract {
+        callsInPlace(block, InvocationKind.AT_MOST_ONCE)
+    }
+    return reflect(classLoader)?.run(block)
+}
+
+inline fun <T : Any, R> String.reflectT(classLoader: ClassLoader, block: Reflect<T>.() -> R): R? {
+    contract {
+        callsInPlace(block, InvocationKind.AT_MOST_ONCE)
+    }
+    return reflectT<T>(classLoader)?.run(block)
+}
+
+private fun ClassLoader.findReflect(className: String): Reflect<*>? {
+    fun getPrimitiveType(name: String) = when (name) {
+        "boolean" -> Boolean::class.javaPrimitiveType
+        "char" -> Char::class.javaPrimitiveType
+        "byte" -> Byte::class.javaPrimitiveType
+        "short" -> Short::class.javaPrimitiveType
+        "int" -> Int::class.javaPrimitiveType
+        "float" -> Float::class.javaPrimitiveType
+        "long" -> Long::class.javaPrimitiveType
+        "double" -> Double::class.javaPrimitiveType
+        "void" -> Void::class.javaPrimitiveType
+        else -> null
+    }
+
+    var className = className.filterNot { it.isWhitespace() }
+
+    val primitiveType = getPrimitiveType(className)
+    if (primitiveType != null) {
+        return primitiveType.reflect
+    }
+
+    if (className.endsWith("[]")) {
+        var dimension = 0
+        var type = className
+        while (type.endsWith("[]")) {
+            dimension++
+            type = type.dropLast(2)
         }
 
-        if (clazz != null) return clazz
-        var formatName = name.filterNot { it.isWhitespace() }
-        if (formatName.endsWith("[]")) {
-            val prefix = buildString {
-                while (formatName.endsWith("[]")) {
-                    formatName = formatName.dropLast(2)
-                    append('[')
-                }
+        if (type.isBlank()) {
+            return null
+        }
+
+        type = getPrimitiveType(type)?.name ?: "L$type;".replace('.', '/')
+        className = "[".repeat(dimension) + type
+    }
+
+    try {
+        return loadClass(className).reflect
+    } catch (e: ClassNotFoundException) {
+        repeat(10) {
+            val lastDot = className.lastIndexOf('.')
+            if (lastDot == -1) {
+                return null
             }
 
-            formatName = prefix + (Primitives.getAbbreviation(formatName) ?: "L$formatName;")
+            className = className.replaceRange(lastDot, lastDot + 1, "$")
+            try {
+                return loadClass(className).reflect
+            } catch (_: ClassNotFoundException) {
+
+            }
         }
-
-        return loadClass(formatName)
     }
 
-    return runCatching {
-        tryLoad(className)
-    }.recoverCatching { ex ->
-        if (ex !is ClassNotFoundException) throw ex
-
-        val lastDot = className.lastIndexOf('.')
-        if (lastDot == -1) throw ex
-
-        val innerName = className.replaceRange(
-            lastDot,
-            lastDot + 1,
-            "$"
-        )
-
-        tryLoad(innerName)
-    }.map {
-        it.reflect
-    }.getOrNull()
-}
-
-inline fun <R> ClassLoader.reflect(className: String, block: Reflect<*>.() -> R): R? {
-    contract {
-        callsInPlace(block, InvocationKind.AT_MOST_ONCE)
-    }
-    return reflect(className)?.run(block)
-}
-
-fun <T : Any> ClassLoader.typedReflect(className: String): Reflect<T>? {
-    return reflect(className) as? Reflect<T>
-}
-
-inline fun <T : Any, R> ClassLoader.typedReflect(className: String, block: Reflect<T>.() -> R): R? {
-    contract {
-        callsInPlace(block, InvocationKind.AT_MOST_ONCE)
-    }
-    return typedReflect<T>(className)?.run(block)
+    return null
 }
 
 class Reflect<T : Any>(val type: Class<T>) {
@@ -489,7 +508,18 @@ class Reflect<T : Any>(val type: Class<T>) {
 
 fun Class<*>.descriptor(): String {
     if (isPrimitive) {
-        return Primitives.getAbbreviation(name)!!
+        return when (this) {
+            Boolean::class.javaPrimitiveType -> "Z"
+            Char::class.java -> "C"
+            Byte::class.javaPrimitiveType -> "B"
+            Short::class.javaPrimitiveType -> "S"
+            Int::class.javaPrimitiveType -> "I"
+            Float::class.javaPrimitiveType -> "F"
+            Long::class.javaPrimitiveType -> "J"
+            Double::class.javaPrimitiveType -> "D"
+            Void::class.javaPrimitiveType -> "V"
+            else -> null
+        }!!
     }
 
     val name = name.replace('.', '/')
