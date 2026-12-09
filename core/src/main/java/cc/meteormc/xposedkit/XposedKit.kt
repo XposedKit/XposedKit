@@ -26,14 +26,26 @@ import java.io.File
 import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
 
+/**
+ * XposedKit 的核心类
+ */
 object XposedKit {
     private const val TAG = "XposedKit"
 
+    /* ========== Flags ========== */
+
+    /** 框架支持 hook 系统进程的标记 */
     const val PROP_CAP_SYSTEM = 1L
+    /** 框架支持远程数据访问的标记 */
     const val PROP_CAP_REMOTE = 1L shl 1
+    /** 框架启用 API 调用保护的标记 */
     const val PROP_API_PROTECTION = 1L shl 2
 
+    /* ========== Config ========== */
+
+    /** 最多可记录的 [XLog] 日志条数 */
     var maxLogRecords = 1024
+    /** 是否在 Native 库加载失败时发出警告 */
     var warnOnMissingNative = false
 
     internal lateinit var engine: Engine
@@ -182,7 +194,7 @@ object XposedKit {
         get() = parsedModulePackage.packageName!!
 
     /**
-     * 获取远程首选项
+     * 获取远程的 [SharedPreferences]
      */
     val remotePreferences by lazy {
         object : RemotePreferencesProvider {
@@ -263,6 +275,11 @@ object XposedKit {
 
     /**
      * 创建一个用于模块的 [Resources] 实例
+     *
+     * @param metrics 指定一个 DisplayMetrics
+     * @param config 指定一个 Configuration
+     * @param copyFrom 提供额外资源覆盖层的 AssetManager 参考
+     * @return 一个可用于读取模块资源的 Resources
      */
     fun createModuleResources(
         metrics: DisplayMetrics? = null,
@@ -299,6 +316,9 @@ object XposedKit {
 
     /**
      * 将指定的资源路径添加到一个 [Resources] 实例中
+     *
+     * @param resources 资源对象
+     * @param path 资源路径
      */
     fun addAssetPathToResources(resources: Resources, path: String) {
         AssetManager::class.reflect {
@@ -307,8 +327,14 @@ object XposedKit {
     }
 
     /**
-     * 注册一个应用附加监听器, 当指定包名的应用被附加时会回调
-     * 如果应用已经附加, 则会立即执行回调
+     * 注册一个应用附加监听器
+     *
+     * 当指定包名的应用被附加时回调，且只会执行一次。回调在主线程上同步运行
+     *
+     * 如果应用已经附加，则会立即执行回调
+     *
+     * @param packageName 监听的应用包名
+     * @param listener 应用附加时执行的回调
      */
     fun registerAppAttachListener(packageName: String, listener: (Application) -> Unit) {
         val attached = attachedApplications[packageName]
@@ -324,7 +350,11 @@ object XposedKit {
     }
 
     /**
-     * 取消注册一个应用附加监听器
+     * 注销一个应用附加监听器
+     *
+     * 此操作会移除指定包名下的所有尚未触发的监听器
+     *
+     * @param packageName 取消监听的应用包名
      */
     fun unregisterAppAttachListeners(packageName: String) {
         appAttachListeners.remove(packageName)

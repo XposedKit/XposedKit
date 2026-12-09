@@ -11,8 +11,8 @@ package cc.meteormc.xposedkit.annotation
  *
  * @property minApi 模块支持的最低 API 版本
  * @property targetApi 模块适配的目标 API 版本
- * @property staticScope 是否使用静态作用域，该选项仅在现代 Xposed Api 中有效
- * @property autoHotReload 是否启用自动热重载，该选项仅在现代 Xposed Api 中有效
+ * @property staticScope 是否使用静态作用域，该选项仅在现代 Xposed API 中有效
+ * @property autoReload 是否启用自动重载，该选项仅在现代 Xposed API 中有效
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.SOURCE)

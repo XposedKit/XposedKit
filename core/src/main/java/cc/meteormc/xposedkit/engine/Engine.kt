@@ -13,7 +13,7 @@ import cc.meteormc.xposedkit.provider.RemotePreferencesProvider
 import java.lang.reflect.Member
 
 /**
- * 引擎接口，提供给框架内部使用
+ * XposedKit 与 Xposed 框架之间的适配接口
  */
 internal interface Engine {
     /**
@@ -52,12 +52,12 @@ internal interface Engine {
     fun getModuleAppInfo(): ApplicationInfo
 
     /**
-     * TODO
+     * 请求框架对指定可执行成员取消优化；不支持时返回 `false`
      */
     fun deoptimize(member: Member): Boolean
 
     /**
-     * TODO
+     * 在指定成员前后注册调用回调，并返回可撤销的句柄
      */
     fun hook(
         member: Member,
@@ -67,7 +67,7 @@ internal interface Engine {
     ): HookHandle
 
     /**
-     * TODO
+     * 注册指定类的静态初始化器回调
      */
     fun hookClassInitializer(
         clazz: Class<*>,
@@ -76,12 +76,12 @@ internal interface Engine {
     ): HookHandle
 
     /**
-     * TODO
+     * 绕过当前钩子调用目标成员的原始实现
      */
     fun invokeOriginal(member: Member, obj: Any?, vararg args: Any?): Any?
 
     /**
-     * TODO
+     * 以非虚方式调用成员实现，通常用于调用父类实现
      */
     fun invokeSpecial(member: Member, obj: Any, vararg args: Any?): Any?
 
