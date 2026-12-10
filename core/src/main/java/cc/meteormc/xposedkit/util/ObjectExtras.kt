@@ -48,7 +48,10 @@ class ObjectExtras private constructor(private val key: HashKey) {
         }
 
         internal fun cleanup() {
-            while (queue.poll() != null)
+            while (queue.poll() != null) {
+                // empty block
+            }
+
             synchronized(extrasMap) {
                 extrasMap.clear()
             }
