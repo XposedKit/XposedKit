@@ -48,10 +48,13 @@ class ObjectExtras private constructor(private val key: HashKey) {
         }
 
         internal fun cleanup() {
+            while (queue.poll() != null)
             synchronized(extrasMap) {
                 extrasMap.clear()
             }
         }
+
+        private class HashKey(referent: Any, val hash: Int) : WeakReference<Any>(referent, queue)
     }
 
     private val store = HashMap<String, Any?>()
@@ -151,6 +154,4 @@ class ObjectExtras private constructor(private val key: HashKey) {
             multiple = null
         }
     }
-
-    private class HashKey(referent: Any, val hash: Int) : WeakReference<Any>(referent, queue)
 }
