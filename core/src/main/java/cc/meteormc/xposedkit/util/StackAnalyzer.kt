@@ -8,14 +8,16 @@ object StackAnalyzer {
 
     val stackTrace: Iterable<StackTraceElement>
         get() {
-            // 删除以下两条堆栈和当前类的堆栈:
-            // dalvik.system.VMStack.getThreadStackTrace
-            // java.lang.Thread.getStackTrace
             return Thread.currentThread()
                 .stackTrace
                 .asSequence()
+                // 删除以下两条堆栈:
+                // dalvik.system.VMStack.getThreadStackTrace
+                // java.lang.Thread.getStackTrace
                 .drop(2)
+                // 删除当前StackAnalyzer类自身的堆栈
                 .dropWhile { it.className == this.javaClass.name }
+                // 过滤编译器生成的无用方法
                 .filter {
                     val className = it.className
                     val methodName = it.methodName
@@ -30,12 +32,7 @@ object StackAnalyzer {
         }
 
     val caller: StackTraceElement?
-        get() {
-            val stack = stackTrace.iterator()
-            if (!stack.hasNext()) return null
-            stack.next() // 跳过调用者自身的堆栈
-            return if (stack.hasNext()) stack.next() else null
-        }
+        get() = stackTrace.elementAtOrNull(1)
 
     val callerClass: String?
         get() = caller?.className
@@ -52,23 +49,23 @@ object StackAnalyzer {
         return stackTrace.any { normalized == "${it.className}.${it.methodName}" }
     }
 
+    fun isCalledFrom(clazz: Class<*>): Boolean {
+        return isCalledFrom(className = clazz.name)
+    }
+
+    fun isCalledFrom(method: Method): Boolean {
+        return isCalledFrom(className = method.declaringClass.name, methodName = method.name)
+    }
+
     fun isCalledFrom(className: String? = null, methodName: String? = null): Boolean {
-        if (className == null && methodName == null) return false
+        if (className == null && methodName == null) {
+            return false
+        }
+
         return stackTrace.any {
             if (className != null && className != it.className) return@any false
             if (methodName != null && methodName != it.methodName) return@any false
             true
         }
-    }
-
-    fun isCalledFrom(clazz: Class<*>): Boolean {
-        val className = clazz.name
-        return stackTrace.any { className == it.className }
-    }
-
-    fun isCalledFrom(method: Method): Boolean {
-        val className = method.declaringClass.name
-        val methodName = method.name
-        return stackTrace.any { className == it.className && methodName == it.methodName }
     }
 }
