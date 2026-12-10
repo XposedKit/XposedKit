@@ -689,7 +689,7 @@ fun Field.put(obj: Any?, value: Any?) {
             if (!isVolatile) {
                 theUnsafe.putByte(base, offset, value)
             } else {
-                UnsafeMemory.putInt8Volatile(theUnsafe, base, offset, value.toUInt())
+                UnsafeMemory.putInt8Volatile(theUnsafe, base, offset, value.toUByte())
             }
         }
         Char::class.javaPrimitiveType -> {
@@ -697,7 +697,7 @@ fun Field.put(obj: Any?, value: Any?) {
             if (!isVolatile) {
                 theUnsafe.putChar(base, offset, value)
             } else {
-                UnsafeMemory.putInt16Volatile(theUnsafe, base, offset, value.code.toUInt())
+                UnsafeMemory.putInt16Volatile(theUnsafe, base, offset, value.code.toUShort())
             }
         }
         Short::class.javaPrimitiveType -> {
@@ -705,7 +705,7 @@ fun Field.put(obj: Any?, value: Any?) {
             if (!isVolatile) {
                 theUnsafe.putShort(base, offset, value)
             } else {
-                UnsafeMemory.putInt16Volatile(theUnsafe, base, offset, value.toUInt())
+                UnsafeMemory.putInt16Volatile(theUnsafe, base, offset, value.toUShort())
             }
         }
         Int::class.javaPrimitiveType -> {
