@@ -120,7 +120,7 @@ class LSPosed : Engine, XposedModule() {
         type: HookType,
         callback: InvokeCallback
     ): HookHandle {
-        val hooker = InterceptHooker(type, callback, true)
+        val hooker = InterceptHooker(type, callback)
         var handle: XposedInterface.HookHandle? = null
         if (isReloading) {
             handle = previousHookHandles.entries
@@ -478,8 +478,7 @@ class LSPosed : Engine, XposedModule() {
 
     private class InterceptHooker(
         private val type: HookType,
-        private val callback: InvokeCallback,
-        private val ignoreResult: Boolean = false
+        private val callback: InvokeCallback
     ) : XposedInterface.Hooker {
         @Keep
         override fun intercept(chain: XposedInterface.Chain): Any? {
@@ -495,9 +494,7 @@ class LSPosed : Engine, XposedModule() {
                         null
                     )
                     callback(info)
-                    if (info.exception != null) {
-                        throw info.exception
-                    } else if (!ignoreResult && info.cancelled) {
+                    if (info.cancelled) {
                         info.result
                     } else {
                         chain.proceed(args)
@@ -517,8 +514,7 @@ class LSPosed : Engine, XposedModule() {
                         throw info.exception
                     }
 
-                    if (ignoreResult) result.getOrNull()
-                    else info.result
+                    info.result
                 }
             }
         }
