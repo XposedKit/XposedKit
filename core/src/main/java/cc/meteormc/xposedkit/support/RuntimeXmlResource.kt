@@ -20,7 +20,6 @@ import cc.meteormc.xposedkit.reflect
 import org.w3c.dom.Node
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.InputStream
 import java.io.OutputStream
 import java.lang.reflect.Field
 import java.lang.reflect.Method
@@ -147,7 +146,9 @@ object RuntimeXmlResource {
             children.add(child)
         }
 
-        fun fromXMLParser(context: Context, parser: XmlResourceParser) {
+        fun fromXMLParser(parser: XmlResourceParser) {
+            if (parser !is XmlBlock) return
+
             // 以此来找到START_TAG
             parser.asAttributeSet()
 
@@ -168,13 +169,9 @@ object RuntimeXmlResource {
                         this.value = value
                         this.attributeId = attributeId
 
-                        if (parser is XmlBlock.Parser) {
-                            val parseState = parseStateField.get<Long>(parser)
-                            valueData = attributeDataMethod.call(null, parseState, index)
-                            valueType = attributeTypeMethod.call(null, parseState, index)
-                        } else {
-                            resolve(context)
-                        }
+                        val parseState = parseStateField.get<Long>(parser)
+                        valueData = attributeDataMethod.call(null, parseState, index)
+                        valueType = attributeTypeMethod.call(null, parseState, index)
                     }
                 }
 
@@ -219,20 +216,14 @@ object RuntimeXmlResource {
             }
         }
 
-        fun fromStream(context: Context, stream: InputStream) {
+        fun fromFile(context: Context, file: File) {
             val factory = DocumentBuilderFactory.newInstance()
             factory.isXIncludeAware = false
             factory.isExpandEntityReferences = false
 
             val builder = factory.newDocumentBuilder()
-            val document = builder.parse(stream)
+            val document = builder.parse(file)
             fromDom(context, document.documentElement)
-        }
-
-        fun fromFile(context: Context, file: File) {
-            file.inputStream().buffered().use {
-                fromStream(context, it)
-            }
         }
 
         fun check() {
