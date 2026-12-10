@@ -6,6 +6,13 @@ import cc.meteormc.xposedkit.hook.InvokeInfo
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 
+/**
+ * 创建实现多个接口的动态代理
+ *
+ * @param classLoader 用于定义类的 [ClassLoader]
+ * @param interfaces 需要实现的接口
+ * @param callback 接口回调
+ */
 fun createProxy(
     classLoader: ClassLoader,
     vararg interfaces: Class<*>,
@@ -16,6 +23,17 @@ fun createProxy(
     }
 }
 
+/**
+ * 创建实现单个接口的动态代理
+ *
+ * 支持传入一个唯一的方法名来实现单方法接口 (SAM)，
+ * 并且默认不会将 [Any] 方法传递给回调
+ *
+ * @param classLoader 用于定义类的 [ClassLoader]
+ * @param ifc 需要实现的接口
+ * @param methodName 可传入用于单方法接口的唯一方法名称
+ * @param callback 接口回调
+ */
 fun <T : Any> createProxy(
     classLoader: ClassLoader,
     ifc: Class<T>,

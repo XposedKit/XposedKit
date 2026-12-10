@@ -3,7 +3,6 @@ package cc.meteormc.xposedkit
 import android.app.AppComponentFactory
 import android.app.Application
 import cc.meteormc.xposedkit.annotation.ModuleRegister
-import cc.meteormc.xposedkit.param.ReloadingParam
 import cc.meteormc.xposedkit.param.PackageLoadedParam
 import cc.meteormc.xposedkit.param.ProcessLoadedParam
 import cc.meteormc.xposedkit.param.ReloadingParam

@@ -3,10 +3,25 @@ package cc.meteormc.xposedkit.util
 import java.lang.ref.ReferenceQueue
 import java.lang.ref.WeakReference
 
+/**
+ * 获取指定对象关联的 [ObjectExtras] 实例
+ *
+ * @param obj 目标对象
+ * @return 与对象关联的 [ObjectExtras]
+*/
 fun extrasOf(obj: Any): ObjectExtras {
     return ObjectExtras.of(obj)
 }
 
+/**
+ * 为任意对象提供额外键值数据的存储容器
+ *
+ * 每个对象通过引用身份而非 `equals()` 进行区分，
+ * 同一个对象始终对应唯一的 [ObjectExtras] 实例。
+ * 内部使用弱引用来维护对象与数据之间的关联，避免阻止目标对象的回收
+ *
+ * 所有实例共享底层存储，并保证获取时的线程安全
+ */
 class ObjectExtras private constructor(private val key: HashKey) {
     companion object {
         // 自实现的存储机制 等价于WeakHashMap+IdentityHashMap
