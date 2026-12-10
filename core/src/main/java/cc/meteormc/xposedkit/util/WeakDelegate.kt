@@ -4,6 +4,9 @@ import java.lang.ref.WeakReference
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
+/**
+ * [WeakReference] 的委托形式
+ */
 class WeakDelegate<T>(initial: T? = null) : ReadWriteProperty<Any?, T?> {
     private var ref = WeakReference<T & Any>(initial)
 

@@ -7,7 +7,12 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
-class AtomicDelegate<T>(initial: T) : ReadWriteProperty<Any?, T> {
+/**
+ * [AtomicReference] 的委托形式
+ */
+class AtomicDelegate<T>(
+    initial: T
+) : ReadWriteProperty<Any?, T> {
     private var ref = AtomicReference(initial)
 
     override fun getValue(
@@ -26,6 +31,9 @@ class AtomicDelegate<T>(initial: T) : ReadWriteProperty<Any?, T> {
     }
 }
 
+/**
+ * [AtomicBoolean] 的委托形式
+ */
 class AtomicBooleanDelegate(initial: Boolean = false) : ReadWriteProperty<Any?, Boolean> {
     private var ref = AtomicBoolean(initial)
 
@@ -45,6 +53,9 @@ class AtomicBooleanDelegate(initial: Boolean = false) : ReadWriteProperty<Any?, 
     }
 }
 
+/**
+ * [AtomicInteger] 的委托形式
+ */
 class AtomicIntDelegate(initial: Int = 0) : ReadWriteProperty<Any?, Int> {
     private var ref = AtomicInteger(initial)
 
@@ -64,6 +75,9 @@ class AtomicIntDelegate(initial: Int = 0) : ReadWriteProperty<Any?, Int> {
     }
 }
 
+/**
+ * [AtomicLong] 的委托形式
+ */
 class AtomicLongDelegate(initial: Long = 0L) : ReadWriteProperty<Any?, Long> {
     private var ref = AtomicLong(initial)
 
