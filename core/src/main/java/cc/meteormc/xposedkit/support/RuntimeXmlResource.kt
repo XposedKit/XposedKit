@@ -27,6 +27,12 @@ import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/**
+ * 用于在运行时动态创建 [XmlResourceParser]
+ *
+ * 原理是通过构建 XML 元素树，并将其编译为 Android Binary XML，
+ * 最终构造可供资源系统 API 消费的类型
+ */
 @OptIn(ExperimentalUnsignedTypes::class)
 object RuntimeXmlResource {
     const val RESOURCE_NS_PREFIX = "http://schemas.android.com/apk/res"
@@ -87,6 +93,20 @@ object RuntimeXmlResource {
         }
     }
 
+    /**
+     * 用于描述 XML 元素中的一个属性，及其解析后的 Android 资源属性信息
+     *
+     * 通过 [resolve] 函数来补全缺失的资源信息
+     *
+     * @property namespace 属性命名空间 URI
+     * @property name 属性名称
+     * @property value 属性的原始文本
+     * @property attributeId 属性对应的资源 ID
+     * @property valueData 属性解析后的 [TypedValue] 数据部分
+     * @property valueType 属性解析后的 [TypedValue] 类型
+     *
+     * @see TypedValue
+     */
     @ConsistentCopyVisibility
     data class XmlAttribute @PublishedApi internal constructor(
         var namespace: String? = null,
@@ -96,6 +116,16 @@ object RuntimeXmlResource {
         var valueData: Int? = null,
         var valueType: Int? = null
     ) {
+        /**
+         * 解析并补全当前属性所需的资源信息
+         *
+         * 注意事项：
+         * - 不支持解析 `@+id` 语法
+         * - 已经存在的资源信息不会被覆盖
+         *
+         * @param context 用于解析的 [Context]
+         * @throws IllegalStateException 当属性名称或属性值尚未设置时抛出
+         */
         fun resolve(context: Context) {
             if (name == null || value == null) {
                 throw IllegalStateException("Name and value must be set before resolving!")
@@ -128,24 +158,51 @@ object RuntimeXmlResource {
         }
     }
 
+    /**
+     * 用于描述 XML 文档中的一个元素
+     *
+     * 支持通过 `DSL` 构建元素树，也支持从现有数据源导入元素结构。
+     * 每个元素可以包含任意数量的属性和子元素
+     *
+     * @property name 元素名称
+     * @property attributes 元素包含的属性列表
+     * @property children 元素包含的子元素列表
+     */
     @ConsistentCopyVisibility
     data class XmlElement @PublishedApi internal constructor(
         var name: String? = null,
         val attributes: MutableList<XmlAttribute> = mutableListOf(),
         val children: MutableList<XmlElement> = mutableListOf()
     ) {
+        /**
+         * 创建并添加一个 XML 属性
+         *
+         * @param block 用于配置属性的代码块
+         * @throws IllegalArgumentException 当缺少必要信息时抛出
+         */
         inline fun attribute(block: XmlAttribute.() -> Unit) {
             val attr = XmlAttribute().apply(block)
             attr.check()
             attributes.add(attr)
         }
 
+        /**
+         * 创建并添加一个子 XML 元素
+         *
+         * @param block 用于配置子元素的代码块
+         * @throws IllegalArgumentException 当缺少必要信息时抛出
+         */
         inline fun child(block: XmlElement.() -> Unit) {
             val child = XmlElement().apply(block)
             child.check()
             children.add(child)
         }
 
+        /**
+         * 从 [XmlResourceParser] 中读取 XML 结构并填充当前元素
+         *
+         * @param parser 数据来源
+         */
         fun fromXMLParser(parser: XmlResourceParser) {
             if (parser !is XmlBlock) return
 
@@ -195,6 +252,12 @@ object RuntimeXmlResource {
             parse(this)
         }
 
+        /**
+         * 从 DOM 节点中读取 XML 结构并填充当前元素
+         *
+         * @param context 用于解析资源信息的 [Context]
+         * @param node 数据来源
+         */
         fun fromDom(context: Context, node: Node) {
             name = node.localName
 
@@ -216,6 +279,12 @@ object RuntimeXmlResource {
             }
         }
 
+        /**
+         * 从文件中读取并解析 XML 文档，并使用文档根元素填充当前元素
+         *
+         * @param context 用于解析资源信息的 [Context]
+         * @param file 数据来源
+         */
         fun fromFile(context: Context, file: File) {
             val factory = DocumentBuilderFactory.newInstance()
             factory.isXIncludeAware = false
@@ -231,6 +300,15 @@ object RuntimeXmlResource {
         }
     }
 
+    /**
+     * 根据 `DSL` 定义编译并创建 [XmlResourceParser]
+     *
+     * 生成的实例可用于 Android 中的资源 API，
+     * 使用完毕后应当及时调用 [XmlResourceParser.close] 来释放资源
+     *
+     * @param element 用于构造 XML 定义的代码块
+     * @return 生成的 [XmlResourceParser] 实例
+     */
     fun create(element: XmlElement.() -> Unit): XmlResourceParser {
         if (!NativeBridge.isAvailable) {
             throw IllegalStateException("NativeBridge is not available!")

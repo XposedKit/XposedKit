@@ -25,6 +25,17 @@ import cc.meteormc.xposedkit.get
 import cc.meteormc.xposedkit.put
 import cc.meteormc.xposedkit.reflect
 
+/**
+ * 为模块提供独立的 [Context] 包装，使模块能够在宿主进程中
+ * 使用自身的资源、主题、包信息和类加载器等，同时复用宿主环境的系统服务能力
+ *
+ * **注意：** 此功能可能存在兼容性问题或其他不稳定行为，
+ * 如果遇到问题，请提交 [Issue](https://github.com/XposedKit/XposedKit/issues)
+ *
+ * @param base 用于包装的基础 [Context]
+ * @param mResources 指向模块的 [Resources]
+ * @param mThemeId 模块的默认主题，无可用主题时继承上级
+ */
 open class ModuleContextWrapper(
     base: Context,
     val mResources: Resources = XposedKit.createModuleResources(

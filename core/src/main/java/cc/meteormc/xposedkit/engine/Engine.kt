@@ -52,7 +52,7 @@ internal interface Engine {
     fun getModuleAppInfo(): ApplicationInfo
 
     /**
-     * 请求框架对指定可执行成员取消优化；不支持时返回 `false`
+     * @see [cc.meteormc.xposedkit.deoptimize]
      */
     fun deoptimize(member: Member): Boolean
 
