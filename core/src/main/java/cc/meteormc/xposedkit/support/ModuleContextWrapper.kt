@@ -145,61 +145,42 @@ open class ModuleContextWrapper(
             return
         }
 
-        val runningActivities = ActivityThread::class.reflect {
-            val records = field("mActivities")?.get<Map<*, ActivityThread.ActivityClientRecord>>(mThread)
-                ?.values
-                ?: return@reflect null
-            ActivityThread.ActivityClientRecord::class.reflect {
-                records.filter {
-                    field("paused")?.get<Boolean>(it) == false
-                }.mapNotNull {
-                    field("activity")?.get<Activity>(it)?.javaClass?.name
-                }
-            }
-        } ?: throw IllegalStateException("Failed to get running activities from ActivityThread!")
-
-        fun List<ActivityInfo>.filterVaild(): List<ActivityInfo>? {
-            return filter {
-                // 过滤activity-alias
-                if (it.targetActivity != null) return@filter false
-                // 过滤已经在运行的Activity
-                if (it.name in runningActivities) return@filter false
-                // 过滤launchMode与targetInfo不一致的Activity
-                if (it.launchMode != targetActivityInfo.launchMode) return@filter false
-                return@filter true
-            }.ifEmpty { null }?.apply {
-                XLog.d(TAG, "Found $size valid activities for ${targetActivityInfo.name}:\n" +
-                        joinToString(separator = "\n", limit = 4, truncated = "\nand more...") { it.name })
-            }
-        }
-
         val pm = baseContext.packageManager
         val basePackage = baseContext.packageName
         if (mProxyActivity == null) {
-            val pendingActivities = pm.queryIntentActivities(
-                // 先查Launcher Activity
-                Intent(Intent.ACTION_MAIN).apply {
-                    addCategory(Intent.CATEGORY_LAUNCHER)
-                    setPackage(basePackage)
-                },
-                PackageManager.MATCH_ALL
-            ).map { it.activityInfo }.filterVaild() ?: pm.queryIntentActivities(
-                // 再查主Activity
-                Intent(Intent.ACTION_MAIN).apply {
-                    setPackage(basePackage)
-                },
-                PackageManager.MATCH_ALL
-            ).map { it.activityInfo }.filterVaild() ?: pm.getPackageInfo(
-                // 最后查找全部
-                basePackage,
-                PackageManager.GET_ACTIVITIES
-            ).activities?.toList()?.filterVaild() ?: throw IllegalStateException(
-                "Failed to find any valid Activity in package '$basePackage'!"
-            )
-            val info = pendingActivities.firstOrNull {
-                // 优先取exported=true并且未设置taskAffinity的Activity
-                it.exported && it.taskAffinity == null
-            } ?: pendingActivities.first()
+            val runningActivities by lazy {
+                ActivityThread::class.reflect {
+                    val records = field("mActivities")?.get<Map<*, ActivityThread.ActivityClientRecord>>(mThread)
+                        ?.values
+                        ?: return@reflect null
+                    ActivityThread.ActivityClientRecord::class.reflect {
+                        records.filter {
+                            field("paused")?.get<Boolean>(it) == false
+                        }.mapNotNull {
+                            field("activity")?.get<Activity>(it)?.javaClass?.name
+                        }
+                    }
+                } ?: emptyList()
+            }
+            val pendingActivities = pm.getPackageInfo(basePackage, PackageManager.GET_ACTIVITIES)
+                .activities!!
+                .filter {
+                    // 过滤activity-alias
+                    if (it.targetActivity != null) return@filter false
+                    // 过滤launchMode与targetInfo不一致的Activity
+                    if (it.launchMode != targetActivityInfo.launchMode) return@filter false
+                    // 非standard模式下过滤已经在运行的Activity
+                    if (it.launchMode != ActivityInfo.LAUNCH_MULTIPLE && it.name in runningActivities) return@filter false
+                    return@filter true
+                }
+                .ifEmpty {
+                    throw IllegalStateException(
+                        "No valid Activity found in '$basePackage'! Use ModuleContextWrapper#setProxyActivity to fix this issue"
+                    )
+                }
+            XLog.d(TAG, "Found ${pendingActivities.size} valid activities for ${targetActivityInfo.name}}")
+
+            val info = pendingActivities.first()
             mProxyActivity = ComponentName(info.packageName, info.name)
             XLog.d(TAG, "startActivity: proxy activity is ${mProxyActivity?.className}, real activity is ${intent.component?.className}")
         }
