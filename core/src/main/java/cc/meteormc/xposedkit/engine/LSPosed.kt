@@ -33,7 +33,6 @@ import java.lang.reflect.Executable
 import java.lang.reflect.Member
 import java.lang.reflect.Method
 import java.security.SecureRandom
-import java.util.concurrent.ConcurrentHashMap
 
 @RequiresApi(Build.VERSION_CODES.O)
 class LSPosed : Engine, XposedModule() {
@@ -41,7 +40,7 @@ class LSPosed : Engine, XposedModule() {
     private var isReloading by AtomicBooleanDelegate(false)
     private val loadedPackages = mutableListOf<PackageSnapshot>()
     private var systemServerSnapshot: SystemServerSnapshot? = null
-    private var previousHookHandles = ConcurrentHashMap<Member, MutableList<XposedInterface.HookHandle>>()
+    private val oldHookHandles = mutableListOf<HookHandle>()
 
     companion object {
         private const val TAG = "LSPosedEngine"
@@ -73,47 +72,27 @@ class LSPosed : Engine, XposedModule() {
             throw IllegalArgumentException("Member must be an Executable in LSPosed framework")
         }
 
-        fun XposedInterface.HookHandle.buildHandle(): HookHandle {
-            return HookHandle(
-                member,
-                type,
-                priority,
-                callback
-            ) {
-                this.unhook()
-            }
-        }
-
-        val hooker = InterceptHooker(type, callback)
+        var handle: HookHandle? = null
         val identifier = HookIdentifier(type, priority)
         if (isReloading) {
-            // 当热重载时 如果存在与之前相同参数的HookHandle
-            // 则可以认为它们是同一个钩子（哪怕实际上可能不是同一个）
-            // 所以可以直接替换
-            val previousHandle = previousHookHandles[member]?.let {
-                it.indexOfFirst { handle ->
-                    val id = handle.id ?: return@indexOfFirst false
-                    HookIdentifier.fromId(id) == identifier
-                }.takeIf { idx ->
-                    idx in it.indices
-                }?.let { idx ->
-                    it.removeAt(idx)
-                }
-            }
-
-            // 如果找到了之前的HookHandle 则替换为新的Hooker
-            // 如果没找到 说明可能是新的hook 那么就走下面的逻辑创建钩子
-            if (previousHandle != null) {
-                return previousHandle.replaceHook(hooker).buildHandle()
+            handle = replaceHook(callback) {
+                if (member != it.member) return@replaceHook false
+                if (type != it.type) return@replaceHook false
+                if (priority != it.priority) return@replaceHook false
+                true
             }
         }
 
-        return hook(member)
-            .setExceptionMode(XposedInterface.ExceptionMode.PASSTHROUGH)
-            .setPriority(identifier.priority)
-            .run { if (apiVersion >= 102) setId(identifier.toId()) else this }
-            .intercept(hooker)
-            .buildHandle()
+        if (handle == null) {
+            handle = hook(member)
+                .setExceptionMode(XposedInterface.ExceptionMode.PASSTHROUGH)
+                .setPriority(identifier.priority)
+                .run { if (apiVersion >= 102) setId(identifier.toId()) else this }
+                .intercept(InterceptHooker(type, callback))
+                .toHandle(type, priority, callback)
+        }
+
+        return handle
     }
 
     override fun hookClassInitializer(
@@ -121,30 +100,26 @@ class LSPosed : Engine, XposedModule() {
         type: HookType,
         callback: InvokeCallback
     ): HookHandle {
-        val hooker = InterceptHooker(type, callback)
-        var handle: XposedInterface.HookHandle? = null
+        var handle: HookHandle? = null
         if (isReloading) {
-            handle = previousHookHandles.entries
-                .firstOrNull { (key, _) -> key.name == "<clinit>" && key.declaringClass == clazz }
-                ?.value
-                ?.removeLastOrNull()
-                ?.replaceHook(hooker)
+            handle = replaceHook(callback) {
+                val member = it.member
+                member.name == "<clinit>" && member.declaringClass == clazz
+            }
         }
 
         if (handle == null) {
             handle = hookClassInitializer(clazz)
                 .setExceptionMode(XposedInterface.ExceptionMode.PASSTHROUGH)
-                .intercept(hooker)
+                .intercept(InterceptHooker(type, callback))
+                .toHandle(
+                    type,
+                    InvokeCallback.PRIORITY_NORMAL,
+                    callback,
+                )
         }
 
-        return HookHandle(
-            handle.executable,
-            type,
-            InvokeCallback.PRIORITY_NORMAL,
-            callback
-        ) {
-            handle.unhook()
-        }
+        return handle
     }
 
     override fun invokeOriginal(member: Member, obj: Any?, vararg args: Any?): Any? {
@@ -263,15 +238,26 @@ class LSPosed : Engine, XposedModule() {
         XLog.v(TAG, "Hot reloaded: extras=${param.extras}, processName=${param.processName}, isSystemServer=${param.isSystemServer}")
 
         processName = param.processName
-        val oldHookHandles = param.oldHookHandles
+        val extras = param.extras
         val savedState = ReloadSavedState.fromMap(param.savedInstanceState as Map<String, Any?>)
+        val oldHookHandles = param.oldHookHandles.mapNotNull {
+            val identifier = HookIdentifier.fromId(it.id) ?: return@mapNotNull null
+            val callback = InvokeCallback {
+                throw IllegalStateException("Old hook callback should not be invoked")
+            }
+            it.toHandle(
+                identifier.type,
+                identifier.priority,
+                callback
+            )
+        }
 
         val oldHookSize = oldHookHandles.size
         XLog.v(TAG, "Found $oldHookSize old hook handles from previous module code")
 
         isReloading = true
-        previousHookHandles.clear()
-        previousHookHandles.putAll(oldHookHandles.groupBy { it.executable }.mapValues { it.value.toMutableList() })
+        this.oldHookHandles.clear()
+        this.oldHookHandles.addAll(oldHookHandles)
 
         XposedKit.prepare()
         XposedKit.withModule {
@@ -279,8 +265,9 @@ class LSPosed : Engine, XposedModule() {
                 processName,
                 param.isSystemServer,
                 ReloadInfo(
-                    param.extras,
-                    ReloadSavedState.fromMap(savedState[InternalSavedStateKeys.USER_DATA])
+                    extras,
+                    ReloadSavedState.fromMap(savedState[InternalSavedStateKeys.USER_DATA]),
+                    oldHookHandles
                 )
             )
             onProcessLoaded(param)
@@ -323,27 +310,18 @@ class LSPosed : Engine, XposedModule() {
         }
 
         isReloading = false
-        previousHookHandles.values.flatten().apply {
+        this.oldHookHandles.apply {
             XLog.v(TAG, "Replaced ${oldHookSize - size} old hook handles")
             if (isEmpty()) {
                 XLog.v(TAG, "All old hook handles have been replaced")
                 return@apply
             }
 
-            val remainMessage = joinToString(
-                separator = "",
-                prefix = "\n",
-                limit = 5,
-                truncated = "\t... ${size - 5} more",
-                transform = { "\t- ${it.executable}<${it.id}>\n" }
-            )
-            XLog.v(TAG, "$size old hook handles remain that were not replaced: $remainMessage")
-            forEach {
-                // 清除剩余的没有被替换的旧Hook
-                it.unhook()
-            }
+            XLog.v(TAG, "$size old hook handles remain that were not replaced")
+            // 清除剩余的没有被替换的旧Hook
+            forEach { it.unhook() }
+            clear()
         }
-        previousHookHandles.clear()
     }
 
     private fun Member.toInvoker(): XposedInterface.Invoker<*, out Executable> {
@@ -354,6 +332,54 @@ class LSPosed : Engine, XposedModule() {
                 throw IllegalArgumentException("Member must be an Executable in LSPosed framework")
             }
         }
+    }
+
+    private fun XposedInterface.HookHandle.toHandle(
+        type: HookType,
+        priority: Int,
+        callback: InvokeCallback
+    ): HookHandle {
+        return HookHandle(
+            this.executable,
+            type,
+            priority,
+            callback,
+            { this.unhook() },
+            {
+                val hooker = InterceptHooker(type, it)
+                val handle = this@toHandle.replaceHook(hooker)
+                handle.toHandle(
+                    type,
+                    priority,
+                    it
+                )
+            }
+        )
+    }
+
+    private fun replaceHook(callback: InvokeCallback, predicate: (HookHandle) -> Boolean): HookHandle? {
+        // 当热重载时 如果存在与之前相同参数的HookHandle
+        // 则可以认为它们是同一个钩子（哪怕实际上可能不是同一个）
+        // 所以可以直接替换
+        synchronized(oldHookHandles) {
+            val iterator = oldHookHandles.iterator()
+            while (iterator.hasNext()) {
+                val handle = iterator.next()
+                if (!handle.isVaild) {
+                    iterator.remove()
+                    continue
+                }
+
+                if (predicate(handle)) {
+                    // 如果找到了之前的HookHandle 则替换为新的Hooker
+                    iterator.remove()
+                    return handle.replace(callback)
+                }
+            }
+        }
+
+        // 如果没找到 说明可能是新的hook
+        return null
     }
 
     private object InternalSavedStateKeys {
@@ -436,7 +462,11 @@ class LSPosed : Engine, XposedModule() {
         companion object {
             private val sr = SecureRandom()
 
-            fun fromId(id: String): HookIdentifier? {
+            fun fromId(id: String?): HookIdentifier? {
+                if (id.isNullOrBlank()) {
+                    return null
+                }
+
                 val split = id.split(':')
                 val type = runCatching { split.getOrNull(0)?.let { HookType.valueOf(it) } }.getOrNull() ?: return null
                 val priority = split.getOrNull(1)?.toIntOrNull() ?: return null

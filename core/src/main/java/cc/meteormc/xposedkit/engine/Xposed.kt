@@ -104,10 +104,10 @@ class Xposed : Engine, IXposedHookZygoteInit, IXposedHookLoadPackage {
             member,
             type,
             priority,
-            callback
-        ) {
-            unhook.unhook()
-        }
+            callback,
+            { unhook.unhook() },
+            { null }
+        )
     }
 
     override fun hookClassInitializer(
