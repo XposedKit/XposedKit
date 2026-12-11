@@ -6,6 +6,20 @@ import java.lang.ref.WeakReference
 /**
  * 获取指定对象关联的 [ObjectExtras] 实例
  *
+ * 使用示例：
+ *
+ * ```kotlin
+ * fun readConfig(storage: AppStorage): ExtraConfig? {
+ *     return extrasOf(storage)["config"]
+ * }
+ *
+ * fun writeConfig(storage: AppStorage, config: ExtraConfig?) {
+ *     extrasOf(storage)["config"] = config
+ * }
+ * ```
+ *
+ * 注意，模块需自行管理重载时数据的保存与恢复，XposedKit 仅负责最终的清理
+ *
  * @param obj 目标对象
  * @return 与对象关联的 [ObjectExtras]
 */

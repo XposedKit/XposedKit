@@ -32,6 +32,40 @@ import kotlin.math.roundToInt
  *
  * 原理是通过构建 XML 元素树，并将其编译为 Android Binary XML，
  * 最终构造可供资源系统 API 消费的类型
+ *
+ * 使用示例：
+ *
+ * ```kotlin
+ * RuntimeXmlResource.create {
+ *     // fromXMLParser(parser)
+ *     // fromDom(context, node)
+ *     // fromFile(context, file)
+ *
+ *     name = "LinearLayout"
+ *     attribute {
+ *         namespace = RuntimeXmlResource.ANDROID_NS
+ *         name = "layout_width"
+ *         value = "match_parent"
+ *         resolve(context)
+ *     }
+ *     attribute {
+ *         namespace = RuntimeXmlResource.ANDROID_NS
+ *         name = "layout_height"
+ *         value = "wrap_content"
+ *         resolve(context)
+ *     }
+ *     child {
+ *         name = "include"
+ *         attribute {
+ *             namespace = RuntimeXmlResource.ANDROID_NS
+ *             name = "layout"
+ *             value = "@layout/item"
+ *             valueData = 0x7f020001
+ *             valueType = TypedValue.TYPE_REFERENCE
+ *         }
+ *     }
+ * }
+ * ```
  */
 @OptIn(ExperimentalUnsignedTypes::class)
 object RuntimeXmlResource {

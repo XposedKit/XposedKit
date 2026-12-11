@@ -32,6 +32,22 @@ import cc.meteormc.xposedkit.reflect
  * **注意：** 此功能可能存在兼容性问题或其他不稳定行为，
  * 如果遇到问题，请提交 [Issue](https://github.com/XposedKit/XposedKit/issues)
  *
+ * 使用示例：
+ *
+ * ```kotlin
+ * XposedKit.registerAppAttachListener(packageName) {
+ *     val moduleContext = ModuleContextWrapper(it)
+ *     // 正常使用宿主的系统服务能力
+ *     moduleContext.packageManager.getLaunchIntentForPackage(packageName)
+ *     // 可以直接读取模块资源
+ *     moduleContext.getString(R.string.the_module_resource)
+ *     // 允许直接启动模块中声明的Activity
+ *     moduleContext.startActivity(
+ *         Intent(moduleContext, ModuleActivity::class.java)
+ *     )
+ * }
+ * ```
+ *
  * @param base 用于包装的基础 [Context]
  * @param mResources 指向模块的 [Resources]
  * @param mThemeId 模块的默认主题，无可用主题时继承上级
@@ -248,6 +264,30 @@ open class ModuleContextWrapper(
         throw UnsupportedOperationException("startActivities is not supported in ModuleContextWrapper")
     }
 
+    /**
+     * 设置用于启动模块 [Activity] 的代理 Activity
+     *
+     * ### 原理
+     *
+     * 了解它的作用之前，首先需要了解 [startActivity] 的工作原理。
+     * 由于 Android 不支持在宿主进程中直接原地启动其它 Apk 中的 Activity，
+     * 所以可以通过先启动一个代理 Activity，使系统服务同意启动目标 Activity。
+     * 然后在代理 Activity 的实例化阶段，将它替换为真正的模块 Activity
+     *
+     * ### 如何使用
+     *
+     * 大多数情况下，内置的 Activity 过滤已经能够满足需求。
+     * 当发现模块 Activity 无法启动时，应当优先检查详细日志输出的
+     * 代理 Activity 能否正常拉起。如果不符合要求，可以尝试更换。
+     * 选择代理 Activity 的依据是：
+     *
+     * 1. 必须在宿主应用中定义
+     * 2. 必须能够正常启动
+     * 3. 如果 `launchMode` 不为 `standard`，需要选择不常用的 Activity，否则可能直接复用现有实例
+     * 4. 启动时不会造成其它副作用（通常无需考虑）
+     *
+     * @param component 目标代理的 [ComponentName]
+     */
     fun setProxyActivity(component: ComponentName) {
         mProxyActivity = component
     }
