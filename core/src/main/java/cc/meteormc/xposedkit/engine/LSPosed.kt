@@ -10,7 +10,6 @@ import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
 import cc.meteormc.xposedkit.XLog
 import cc.meteormc.xposedkit.XposedKit
-import cc.meteormc.xposedkit.XposedKit.TAG
 import cc.meteormc.xposedkit.hook.HookHandle
 import cc.meteormc.xposedkit.hook.HookType
 import cc.meteormc.xposedkit.hook.InvokeCallback
@@ -45,6 +44,10 @@ class LSPosed : Engine, XposedModule() {
     private val loadedPackages = mutableListOf<PackageSnapshot>()
     private var systemServerSnapshot: SystemServerSnapshot? = null
     private var previousHookHandles = ConcurrentHashMap<Member, MutableList<XposedInterface.HookHandle>>()
+
+    companion object {
+        private const val TAG = "LSPosedEngine"
+    }
 
     override fun getModuleSource(): String {
         return moduleApplicationInfo.sourceDir

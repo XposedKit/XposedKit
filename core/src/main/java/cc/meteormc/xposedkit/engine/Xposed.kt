@@ -7,7 +7,6 @@ import android.util.Log
 import androidx.annotation.Keep
 import cc.meteormc.xposedkit.XLog
 import cc.meteormc.xposedkit.XposedKit
-import cc.meteormc.xposedkit.XposedKit.TAG
 import cc.meteormc.xposedkit.hook.HookHandle
 import cc.meteormc.xposedkit.hook.HookType
 import cc.meteormc.xposedkit.hook.InvokeCallback
@@ -30,6 +29,10 @@ import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
 class Xposed : Engine, IXposedHookZygoteInit, IXposedHookLoadPackage {
+    companion object {
+        private const val TAG = "XposedEngine"
+    }
+
     init {
         XposedKit.init(this)
     }

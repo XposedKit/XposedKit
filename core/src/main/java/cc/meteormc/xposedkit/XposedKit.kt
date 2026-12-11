@@ -27,7 +27,7 @@ import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
 
 object XposedKit {
-    internal const val TAG = "XposedKit"
+    private const val TAG = "XposedKit"
 
     const val PROP_CAP_SYSTEM = 1L
     const val PROP_CAP_REMOTE = 1L shl 1
