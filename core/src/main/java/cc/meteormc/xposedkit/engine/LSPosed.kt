@@ -37,9 +37,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 @RequiresApi(Build.VERSION_CODES.O)
 class LSPosed : Engine, XposedModule() {
-    private var isSystemServer = false
     private lateinit var processName: String
-
     private var isReloading by AtomicBooleanDelegate(false)
     private val loadedPackages = mutableListOf<PackageSnapshot>()
     private var systemServerSnapshot: SystemServerSnapshot? = null
@@ -187,10 +185,9 @@ class LSPosed : Engine, XposedModule() {
         XposedKit.prepare()
 
         processName = param.processName
-        isSystemServer = param.isSystemServer
-        XLog.v(TAG, "Module loaded: processName=$processName, isSystemServer=$isSystemServer")
+        XLog.v(TAG, "Module loaded: processName=$processName")
 
-        val processParam = ProcessLoadedParam(processName, isSystemServer, null)
+        val processParam = ProcessLoadedParam(processName, param.isSystemServer, null)
         XposedKit.withModule { onProcessLoaded(processParam) }
     }
 
@@ -209,8 +206,7 @@ class LSPosed : Engine, XposedModule() {
             classLoader,
             applicationInfo,
             acf,
-            isFirstPackage,
-            isSystemServer
+            isFirstPackage
         )
         XposedKit.withModule { onPackageLoaded(packageParam) }
 
@@ -267,7 +263,6 @@ class LSPosed : Engine, XposedModule() {
         XLog.v(TAG, "Hot reloaded: extras=${param.extras}, processName=${param.processName}, isSystemServer=${param.isSystemServer}")
 
         processName = param.processName
-        isSystemServer = param.isSystemServer
         val oldHookHandles = param.oldHookHandles
         val savedState = ReloadSavedState.fromMap(param.savedInstanceState as Map<String, Any?>)
 
@@ -318,8 +313,7 @@ class LSPosed : Engine, XposedModule() {
                     pkg.classLoader.get() ?: return@withModule,
                     pkg.appInfo,
                     pkg.acf,
-                    pkg.isFirstPackage,
-                    isSystemServer
+                    pkg.isFirstPackage
                 )
                 onPackageLoaded(param)
             }
