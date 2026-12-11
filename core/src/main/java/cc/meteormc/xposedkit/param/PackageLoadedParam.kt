@@ -12,7 +12,6 @@ import android.content.pm.ApplicationInfo
  * @property appInfo 当前包的 [ApplicationInfo]
  * @property componentFactory 当前包的 [AppComponentFactory]
  * @property isFirstPackage 当前包是否是本进程中加载的第一个包
- * @property isSystemServer 当前进程是否为 system_server
  */
 data class PackageLoadedParam(
     val processName: String,
