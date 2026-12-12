@@ -21,7 +21,6 @@ import cc.meteormc.xposedkit.param.ReloadingParam
 import cc.meteormc.xposedkit.param.SystemServerStartingParam
 import cc.meteormc.xposedkit.param.reload.ReloadInfo
 import cc.meteormc.xposedkit.param.reload.ReloadSavedState
-import cc.meteormc.xposedkit.util.AtomicBooleanDelegate
 import cc.meteormc.xposedkit.util.ObjectExtras
 import cc.meteormc.xposedkit.util.WeakDelegate
 import io.github.libxposed.api.XposedInterface
@@ -37,7 +36,9 @@ import java.security.SecureRandom
 @RequiresApi(Build.VERSION_CODES.O)
 class LSPosed : Engine, XposedModule() {
     private lateinit var processName: String
-    private var isReloading by AtomicBooleanDelegate(false)
+
+    @Volatile
+    private var isReloading = false
     private val loadedPackages = mutableListOf<PackageSnapshot>()
     private var systemServerSnapshot: SystemServerSnapshot? = null
     private val oldHookHandles = mutableListOf<HookHandle>()

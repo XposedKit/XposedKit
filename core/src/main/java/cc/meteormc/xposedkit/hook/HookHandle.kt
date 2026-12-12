@@ -1,6 +1,5 @@
 package cc.meteormc.xposedkit.hook
 
-import cc.meteormc.xposedkit.util.AtomicBooleanDelegate
 import java.lang.reflect.Member
 
 data class HookHandle(
@@ -11,13 +10,15 @@ data class HookHandle(
     private val unhook: () -> Unit,
     private val replace: (InvokeCallback) -> HookHandle?,
 ) {
-    var isVaild by AtomicBooleanDelegate(true)
+    @Volatile
+    internal var isVaild = true
 
     fun unhook() {
         unhook.invoke()
         isVaild = false
     }
 
+    @Synchronized
     fun replace(callback: InvokeCallback): HookHandle? {
         if (!isVaild) return null
         val newHandle = replace.invoke(callback)
