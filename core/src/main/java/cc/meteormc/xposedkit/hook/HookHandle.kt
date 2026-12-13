@@ -8,7 +8,7 @@ data class HookHandle(
     val priority: Int,
     val callback: InvokeCallback,
     private val unhook: () -> Unit,
-    private val replace: (InvokeCallback) -> HookHandle?,
+    private val replaceHook: (InvokeCallback) -> HookHandle,
 ) {
     @Volatile
     internal var isVaild = true
@@ -19,13 +19,13 @@ data class HookHandle(
     }
 
     @Synchronized
-    fun replace(callback: InvokeCallback): HookHandle? {
-        if (!isVaild) return null
-        val newHandle = replace.invoke(callback)
-        if (newHandle != null) {
-            isVaild = false
+    fun replaceHook(callback: InvokeCallback): HookHandle {
+        if (!isVaild) {
+            throw IllegalStateException("This hook handle is no longer valid")
         }
 
+        val newHandle = replaceHook.invoke(callback)
+        isVaild = false
         return newHandle
     }
 }

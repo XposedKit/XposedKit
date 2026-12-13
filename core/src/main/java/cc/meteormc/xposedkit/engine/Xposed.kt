@@ -106,7 +106,7 @@ class Xposed : Engine, IXposedHookZygoteInit, IXposedHookLoadPackage {
             priority,
             callback,
             { unhook.unhook() },
-            { null }
+            { throw UnsupportedOperationException("Replacing hook is not supported in Xposed API") }
         )
     }
 
