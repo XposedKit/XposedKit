@@ -81,7 +81,7 @@ private fun ClassLoader.findReflect(className: String): Reflect<*>? {
         else -> null
     }
 
-    var className = className.filterNot { it.isWhitespace() }
+    var className = className.replace('/', '.').filterNot { it.isWhitespace() }
 
     val primitiveType = getPrimitiveType(className)
     if (primitiveType != null) {
