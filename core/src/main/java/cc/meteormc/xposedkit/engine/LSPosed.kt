@@ -55,6 +55,18 @@ class LSPosed : Engine, XposedModule() {
         return moduleApplicationInfo
     }
 
+    override fun <T : Any> scanInstances(clazz: Class<T>, assignable: Boolean): List<T> {
+//        if (apiVersion >= 103) {
+//            return findInstances(clazz, assignable)
+//        }
+
+        if (NativeBridge.isAvailable) {
+            return NativeBridge.VisitHeapObjects(clazz, assignable).toList()
+        }
+
+        return emptyList()
+    }
+
     override fun deoptimize(member: Member): Boolean {
         if (member !is Executable) {
             throw IllegalArgumentException("Member must be an Executable in LSPosed framework")

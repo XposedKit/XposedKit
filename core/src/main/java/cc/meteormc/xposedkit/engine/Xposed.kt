@@ -71,6 +71,14 @@ class Xposed : Engine, IXposedHookZygoteInit, IXposedHookLoadPackage {
         return XposedKit.parsedModulePackage.applicationInfo
     }
 
+    override fun <T : Any> scanInstances(clazz: Class<T>, assignable: Boolean): List<T> {
+        if (!NativeBridge.isAvailable) {
+            return emptyList()
+        }
+
+        return NativeBridge.VisitHeapObjects(clazz, assignable).toList()
+    }
+
     override fun deoptimize(member: Member): Boolean {
         if (Modifier.isNative(member.modifiers)) {
             XLog.w(TAG, "Deoptimizing native method is not supported: $member")

@@ -210,7 +210,7 @@ static jobjectArray JNICALL VisitHeapObjects(JNIEnv* env, jclass,
         return nullptr;
     }
 
-    return nullptr;
+    return env->NewObjectArray(0, clazz, nullptr);
 }
 
 extern "C"

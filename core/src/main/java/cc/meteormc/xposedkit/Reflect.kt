@@ -569,11 +569,7 @@ fun <T : Any> Class<T>.allocate(): T {
 }
 
 fun <T : Any> Class<T>.findInstances(assignable: Boolean = true): List<T> {
-    if (!NativeBridge.isAvailable) {
-        return emptyList()
-    }
-
-    return NativeBridge.VisitHeapObjects(this, assignable)?.toList().orEmpty()
+    return XposedKit.engine.scanInstances(this, assignable).toList()
 }
 
 fun Constructor<*>.deoptimize(): Boolean {

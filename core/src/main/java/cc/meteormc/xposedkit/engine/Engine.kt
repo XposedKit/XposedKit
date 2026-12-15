@@ -24,6 +24,8 @@ internal interface Engine {
 
     fun getModuleAppInfo(): ApplicationInfo
 
+    fun <T : Any> scanInstances(clazz: Class<T>, assignable: Boolean): List<T>
+
     fun deoptimize(member: Member): Boolean
 
     fun hook(

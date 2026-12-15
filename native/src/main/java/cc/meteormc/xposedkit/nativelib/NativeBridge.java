@@ -41,6 +41,6 @@ public class NativeBridge {
     @Nullable
     public static native Member FindClassInitializer(@NonNull Class<?> clazz);
 
-    @Nullable
+    @NonNull
     public static native <T> T[] VisitHeapObjects(@NonNull Class<T> clazz, boolean assignable);
 }
