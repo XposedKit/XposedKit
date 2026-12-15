@@ -550,40 +550,6 @@ fun Member.descriptor(): String {
     return "(${parameterTypes.joinToString("") { it.descriptor() }})${returnType.descriptor()}"
 }
 
-fun Member.signature(): String {
-    val name = name
-    val parameterTypes: Array<Class<*>>
-    when (this) {
-        is Constructor<*> -> {
-            parameterTypes = this.parameterTypes
-        }
-        is Method -> {
-            parameterTypes = this.parameterTypes
-        }
-        else -> {
-            throw IllegalArgumentException("Unsupported member type: ${this::class.java.name}")
-        }
-    }
-
-    fun Class<*>.typeName(): String {
-        if (isArray) {
-            var type = this
-            var dimensions = 0
-            try {
-                do {
-                    type = type.componentType!!
-                    dimensions++
-                } while (type.isArray)
-                return type.getName() + "[]".repeat(dimensions)
-            } catch (_: Throwable) {
-            }
-        }
-
-        return this.name
-    }
-    return "$name(${parameterTypes.joinToString(",") { it.typeName() }})"
-}
-
 fun Member.dexReference(): String {
     val name = if (this is Constructor<*>) "<init>" else name
     var descriptor = descriptor()
