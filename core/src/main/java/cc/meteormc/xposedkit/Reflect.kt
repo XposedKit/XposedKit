@@ -618,10 +618,10 @@ class Reflect<T : Any>(val type: Class<T>) {
  * For example:
  * - `String::class.java.descriptor()` produces `Ljava/lang/String;`
  * - `Byte::class.java.descriptor()` produces `B`
- * - `arrayOf<String>()::class.java.descriptor()` produces `[Ljava.lang.Object;`,
+ * - `arrayOf<Any>()::class.java.descriptor()` produces `[Ljava/lang/Object;`,
  * - `arrayOf(arrayOf(intArrayOf()))::class.java.descriptor()` produces `[[[I`.
  *
- * @receiver the targat [Class]
+ * @receiver the target [Class]
  * @return the JVM descriptor of the class
  */
 fun Class<*>.descriptor(): String {
@@ -653,7 +653,7 @@ fun Class<*>.descriptor(): String {
  * Fields are represented by their field type descriptor.
  *
  * @receiver the target [Member]
- * @return the JVM descriptor of the class
+ * @return the JVM descriptor of the member
  * @throws IllegalArgumentException if the member is neither a constructor, method, nor field
  */
 fun Member.descriptor(): String {
@@ -679,6 +679,17 @@ fun Member.descriptor(): String {
     return "(${parameterTypes.joinToString("") { it.descriptor() }})${returnType.descriptor()}"
 }
 
+/**
+ * Gets the DEX-style reference string for this member.
+ *
+ * Examples:
+ * - **Constructor**: Lcom/example/Person;-><init>()V
+ * - **Method**: Lcom/example/Person;->foo(Ljava/lang/String;)V
+ * - **Field**: Lcom/example/Person;->bar:I
+ *
+ * @receiver the target [Member]
+ * @return the DEX-style reference of the member
+ */
 fun Member.dexReference(): String {
     val name = if (this is Constructor<*>) "<init>" else name
     var descriptor = descriptor()
@@ -728,7 +739,7 @@ fun <T : Any> Class<T>.findInstances(assignable: Boolean = true): List<T> {
  * Deoptimizes a constructor in case hooked callee is not called because of inline.
  *
  * @receiver the constructor to deoptimize
- * @return whether the deoptimizing succeed or not
+ * @return whether deoptimization succeeded
  */
 fun Constructor<*>.deoptimize(): Boolean {
     return XposedKit.engine.deoptimize(this)
@@ -777,7 +788,7 @@ fun <T : Any> Constructor<*>.callOriginal(obj: T, vararg args: Any?): T {
  * Deoptimizes a method in case hooked callee is not called because of inline.
  *
  * @receiver the method to deoptimize
- * @return whether the deoptimizing succeed or not
+ * @return whether deoptimization succeeded
  */
 fun Method.deoptimize(): Boolean {
     return XposedKit.engine.deoptimize(this)
