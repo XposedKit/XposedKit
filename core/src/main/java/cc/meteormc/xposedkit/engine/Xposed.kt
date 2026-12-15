@@ -28,6 +28,9 @@ import java.lang.reflect.Member
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
+/**
+ * 面向传统 Xposed API 的 XposedKit 引擎实现
+ */
 class Xposed : Engine, IXposedHookZygoteInit, IXposedHookLoadPackage {
     companion object {
         private const val TAG = "XposedEngine"

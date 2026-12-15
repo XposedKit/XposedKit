@@ -20,6 +20,9 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.annotation.RequiresApi
 
+/**
+ *  [Instrumentation] 的包装
+ */
 open class InstrumentationWrapper(private val mBase: Instrumentation) : Instrumentation() {
     @RequiresApi(Build.VERSION_CODES.O)
     override fun acquireLooperManager(looper: Looper?): TestLooperManager? {

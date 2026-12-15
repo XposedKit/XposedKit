@@ -25,9 +25,27 @@ private val theUnsafe by lazy {
     Unsafe::class.reflect.field("theUnsafe")!!.get<Unsafe>(null)
 }
 
+/**
+ * Gets the [Reflect] instance for this Java class.
+ */
 val <T : Any> Class<T>.reflect: Reflect<T>
     get() = cache.getOrPut(this) { Reflect(this) } as Reflect<T>
 
+/**
+ * Runs [block] with [Reflect] for this class as the receiver.
+ *
+ * Use this overload to perform multiple reflection operations within a single scope.
+ *
+ * ```kotlin
+ * obj.javaClass.reflect {
+ *     method("load", String::class.java)
+ *     field("state")
+ * }
+ * ```
+ *
+ * @param block operations to perform with [Reflect]
+ * @return the [block] result
+ */
 inline fun <T : Any, R> Class<T>.reflect(block: Reflect<T>.() -> R): R {
     contract {
         callsInPlace(block, InvocationKind.EXACTLY_ONCE)
@@ -35,9 +53,27 @@ inline fun <T : Any, R> Class<T>.reflect(block: Reflect<T>.() -> R): R {
     return reflect.run(block)
 }
 
+/**
+ * Gets the [Reflect] instance for this Kotlin class.
+ */
 val <T : Any> KClass<T>.reflect: Reflect<T>
     get() = this.java.reflect
 
+/**
+ * Runs [block] with [Reflect] for this class as the receiver.
+ *
+ * Use this overload to perform multiple reflection operations within a single scope.
+ *
+ * ```kotlin
+ * MyClass::class.reflect {
+ *     method("load", String::class.java)
+ *     field("state")
+ * }
+ * ```
+ *
+ * @param block operation to perform with [Reflect]
+ * @return the [block] result
+ */
 inline fun <T : Any, R> KClass<T>.reflect(block: Reflect<T>.() -> R): R {
     contract {
         callsInPlace(block, InvocationKind.EXACTLY_ONCE)
@@ -45,14 +81,54 @@ inline fun <T : Any, R> KClass<T>.reflect(block: Reflect<T>.() -> R): R {
     return this.java.reflect(block)
 }
 
+/**
+ * Gets the [Reflect] instance for the class resolved from this name.
+ *
+ * Supports fully qualified class names, primitive type names, array type names,
+ * and nested-class names.
+ *
+ * ```kotlin
+ * val reflect = "com.example.MyClass".reflect(classLoader)
+ * ```
+ *
+ * @param classLoader the class loader used to resolve the class
+ * @return the [Reflect] instance, or `null` if the class cannot be resolved
+ */
 fun String.reflect(classLoader: ClassLoader): Reflect<*>? {
     return classLoader.findReflect(this)
 }
 
+/**
+ * Gets the typed [Reflect] instance for the class resolved from this name.
+ *
+ * This overload provides a typed [Reflect] reference.
+ * The generic cast is unchecked, so make sure the resolved class is compatible with `T`.
+ *
+ * ```kotlin
+ * val reflect = "com.example.MyClassLoader".reflectT<ClassLoader>(classLoader)
+ * ```
+ *
+ * @param classLoader the class loader used to resolve the class
+ * @return the typed [Reflect] instance, or `null` if the class cannot be resolved
+ */
 fun <T : Any> String.reflectT(classLoader: ClassLoader): Reflect<T>? {
     return classLoader.findReflect(this) as Reflect<T>?
 }
 
+/**
+ * Runs [block] with [Reflect] for the class resolved from this name as the receiver.
+ *
+ * ```kotlin
+ * "com.example.MyClass".reflect(classLoader) {
+ *     method("load", String::class.java)
+ *     field("state")
+ * }
+ * ```
+ *
+ * @param classLoader the class loader used to resolve the class
+ * @param block operation to perform with [Reflect]
+ * @return the [block] result, or `null` when the class cannot be resolved
+ */
 inline fun <R> String.reflect(classLoader: ClassLoader, block: Reflect<*>.() -> R): R? {
     contract {
         callsInPlace(block, InvocationKind.AT_MOST_ONCE)
@@ -60,6 +136,19 @@ inline fun <R> String.reflect(classLoader: ClassLoader, block: Reflect<*>.() -> 
     return reflect(classLoader)?.run(block)
 }
 
+/**
+ * Runs [block] with typed [Reflect] for the class resolved from this name as the receiver.
+ *
+ * ```kotlin
+ * val clazz = "com.example.MyClassLoader".reflectT<ClassLoader, Reflect<*>>(classLoader) {
+ *     "com.example.MyClass".reflect(singleton!!)
+ * }
+ * ```
+ *
+ * @param classLoader the class loader used to resolve the class
+ * @param block operation to perform with [Reflect]
+ * @return the [block] result, or `null` when the class cannot be resolved
+ */
 inline fun <T : Any, R> String.reflectT(classLoader: ClassLoader, block: Reflect<T>.() -> R): R? {
     contract {
         callsInPlace(block, InvocationKind.AT_MOST_ONCE)
@@ -125,6 +214,23 @@ private fun ClassLoader.findReflect(className: String): Reflect<*>? {
     return null
 }
 
+/**
+ * A cached, convenience-oriented reflection facade for a [Class].
+ *
+ * Example:
+ *
+ * ```kotlin
+ * val reflect = MyClass::class.reflect
+ * val constructor = reflect.constructor(String::class.java)
+ * val constructors = reflect.constructors
+ * val method = reflect.method("method")
+ * val declaredMethods = reflect.declaredMethods
+ * val field = reflect.field(Int::class.javaPrimitiveType!!)
+ * ```
+ *
+ * @param T type of the class
+ * @property type represented class
+ */
 class Reflect<T : Any>(val type: Class<T>) {
     private val nestedClassCache = mutableMapOf<Any, Class<*>?>()
     private val constructorCache = mutableMapOf<Any, Constructor<*>?>()
@@ -506,6 +612,18 @@ class Reflect<T : Any>(val type: Class<T>) {
     }
 }
 
+/**
+ * Gets the JVM type descriptor for this class.
+ *
+ * For example:
+ * - `String::class.java.descriptor()` produces `Ljava/lang/String;`
+ * - `Byte::class.java.descriptor()` produces `B`
+ * - `arrayOf<String>()::class.java.descriptor()` produces `[Ljava.lang.Object;`,
+ * - `arrayOf(arrayOf(intArrayOf()))::class.java.descriptor()` produces `[[[I`.
+ *
+ * @receiver the targat [Class]
+ * @return the JVM descriptor of the class
+ */
 fun Class<*>.descriptor(): String {
     if (isPrimitive) {
         return when (this) {
@@ -527,6 +645,17 @@ fun Class<*>.descriptor(): String {
     return "L$name;"
 }
 
+/**
+ * Gets the JVM descriptor for this member.
+ *
+ * Constructors and methods use the JVM executable
+ * form `(parameter)return`, constructors have the `void` return descriptor.
+ * Fields are represented by their field type descriptor.
+ *
+ * @receiver the target [Member]
+ * @return the JVM descriptor of the class
+ * @throws IllegalArgumentException if the member is neither a constructor, method, nor field
+ */
 fun Member.descriptor(): String {
     if (this is Field) {
         return type.descriptor()
@@ -560,6 +689,18 @@ fun Member.dexReference(): String {
     return "${declaringClass.descriptor()}->$name$descriptor"
 }
 
+/**
+ * Allocates an instance of the specified class
+ * without invoking its constructor.
+ *
+ * The returned object is not initialized by any constructor,
+ * so its fields retain the runtime's allocation-time defaults
+ * unless initialized by other means.
+ *
+ * @receiver the class to allocate an instance of
+ * @return an uninitialized instance
+ * @throws IllegalStateException if [NativeBridge] is unavailable
+ */
 fun <T : Any> Class<T>.allocate(): T {
     if (!NativeBridge.isAvailable) {
         throw IllegalStateException("NativeBridge is not available!")
@@ -568,52 +709,140 @@ fun <T : Any> Class<T>.allocate(): T {
     return NativeBridge.AllocObject<T>(this)
 }
 
+/**
+ * Scans all live instances of the specified class in the JVM heap.
+ *
+ * Returned instance references are strong references.
+ * Keeping the returned results reachable also keeps the returned instances reachable,
+ * so the caller should release its references promptly.
+ *
+ * @receiver the class whose instances are to be found
+ * @param assignable whether instances of subclasses should be included
+ * @return a snapshot list of matching instances
+ */
 fun <T : Any> Class<T>.findInstances(assignable: Boolean = true): List<T> {
     return XposedKit.engine.scanInstances(this, assignable).toList()
 }
 
+/**
+ * Deoptimizes a constructor in case hooked callee is not called because of inline.
+ *
+ * @receiver the constructor to deoptimize
+ * @return whether the deoptimizing succeed or not
+ */
 fun Constructor<*>.deoptimize(): Boolean {
     return XposedKit.engine.deoptimize(this)
 }
 
+/**
+ * Creates a new instance using the constructor with [args].
+ *
+ * @receiver the constructor to invoke
+ * @param args the arguments passed to the constructor
+ * @return a new instance of type [T]
+ */
 fun <T : Any> Constructor<*>.new(vararg args: Any?): T {
     return this.setAccessible().newInstance(*args) as T
 }
 
+/**
+ * Invokes the constructor on the specified instance.
+ *
+ * @receiver the constructor to invoke
+ * @param obj the instance on which the constructor is invoked
+ * @param args the arguments passed to the constructor
+ * @return [obj]
+ */
 fun <T : Any> Constructor<*>.call(obj: T, vararg args: Any?): T {
     setAccessible()
     XposedKit.engine.invokeSpecial(this, obj, *args)
     return obj
 }
 
+/**
+ * Invokes the original constructor on the specified instance.
+ *
+ * @receiver the constructor to invoke
+ * @param obj the instance on which the constructor is invoked
+ * @param args the arguments passed to the constructor
+ * @return [obj]
+ */
 fun <T : Any> Constructor<*>.callOriginal(obj: T, vararg args: Any?): T {
     setAccessible()
     XposedKit.engine.invokeOriginal(this, obj, *args)
     return obj
 }
 
+/**
+ * Deoptimizes a method in case hooked callee is not called because of inline.
+ *
+ * @receiver the method to deoptimize
+ * @return whether the deoptimizing succeed or not
+ */
 fun Method.deoptimize(): Boolean {
     return XposedKit.engine.deoptimize(this)
 }
 
+/**
+ * Invokes the method on the specified instance.
+ *
+ * @receiver the method to invoke
+ * @param obj the instance on which the method is invoked, or `null` for static methods
+ * @param args the arguments passed to the method
+ * @return the value returned by the invoked method
+ */
 fun <T> Method.call(obj: Any?, vararg args: Any?): T {
     return this.setAccessible().invoke(obj, *args) as T
 }
 
+/**
+ * Invokes the original method on the specified instance.
+ *
+ * @receiver the method to invoke
+ * @param obj the instance on which the method is invoked, or `null` for static methods
+ * @param args the arguments passed to the method
+ * @return the value returned by the invoked method
+ */
 fun <T> Method.callOriginal(obj: Any?, vararg args: Any?): T {
     setAccessible()
     return XposedKit.engine.invokeOriginal(this, obj, *args) as T
 }
 
+/**
+ * Invokes the special (non-virtual) method on the specified instance.
+ *
+ * @receiver the method to invoke
+ * @param obj the instance on which the method is invoked
+ * @param args the arguments passed to the method
+ * @return the value returned by the invoked method
+ */
 fun <T> Method.callSpecial(obj: Any, vararg args: Any?): T {
     setAccessible()
     return XposedKit.engine.invokeSpecial(this, obj, *args) as T
 }
 
+/**
+ * Gets the value of the field.
+ *
+ * @receiver the target field
+ * @param obj the instance on which the field is accessed, or `null` for static fields
+ * @return the field value
+ */
 fun <T> Field.get(obj: Any?): T {
     return this.setAccessible()[obj] as T
 }
 
+/**
+ * Sets the value of the field.
+ *
+ * If direct reflection access fails or the field is a `static final` field
+ * on Android 17 (API 37) and later, falls back to [Unsafe] to write directly
+ * to the field's memory location.
+ *
+ * @receiver the target field
+ * @param obj the instance on which the field is accessed, or `null` for static fields
+ * @param value the new value to assign to the field
+ */
 fun Field.put(obj: Any?, value: Any?) {
     this.setAccessible()
     val isStatic = Modifier.isStatic(modifiers)

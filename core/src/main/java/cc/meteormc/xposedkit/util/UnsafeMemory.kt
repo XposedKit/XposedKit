@@ -2,6 +2,9 @@ package cc.meteormc.xposedkit.util
 
 import sun.misc.Unsafe
 
+/**
+ * 一些内存相关的操作工具
+ */
 internal object UnsafeMemory {
     /**
      * Performs a volatile 8-bit write using 32-bit CAS operations.

@@ -26,14 +26,26 @@ import java.io.File
 import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
 
+/**
+ * XposedKit 的核心类
+ */
 object XposedKit {
     private const val TAG = "XposedKit"
 
+    /* ========== Flags ========== */
+
+    /** 框架支持 hook 系统进程的标记 */
     const val PROP_CAP_SYSTEM = 1L
+    /** 框架支持远程数据访问的标记 */
     const val PROP_CAP_REMOTE = 1L shl 1
+    /** 框架启用 API 调用保护的标记 */
     const val PROP_API_PROTECTION = 1L shl 2
 
+    /* ========== Config ========== */
+
+    /** 最多可记录的 [XLog] 日志条数 */
     var maxLogRecords = 1024
+    /** 是否在 Native 库加载失败时发出警告 */
     var warnOnMissingNative = false
 
     internal lateinit var engine: Engine
@@ -88,27 +100,55 @@ object XposedKit {
         return block(moduleInstance)
     }
 
+    /**
+     * 获取运行时 Xposed API 版本
+     */
     val apiVersion
         get() = engine.getApiVersion()
 
+    /**
+     * 获取当前 Xposed 框架名称
+     */
     val frameworkName
         get() = engine.getFrameworkName()
 
+    /**
+     * 获取当前 Xposed 框架版本名
+     */
     val frameworkVersion
         get() = engine.getFrameworkVersion()
 
+    /**
+     * 获取当前 Xposed 框架版本号
+     */
     val frameworkVersionCode
         get() = engine.getFrameworkVersionCode()
 
+    /**
+     * 获取当前 Xposed 框架属性
+     *
+     * @see PROP_CAP_SYSTEM
+     * @see PROP_CAP_REMOTE
+     * @see PROP_API_PROTECTION
+     */
     val frameworkProperties
         get() = engine.getFrameworkProperties()
 
+    /**
+     * 获取模块的APK文件路径
+     */
     val moduleSource
         get() = engine.getModuleSource()
 
+    /**
+     * 获取模块的 [ApplicationInfo] 实例
+     */
     val moduleAppInfo
         get() = engine.getModuleAppInfo()
 
+    /**
+     * 获取模块的 [PackageInfo] 实例
+     */
     val modulePackageInfo by lazy {
         val pkg = parsedModulePackage
         PackageInfo().apply {
@@ -147,9 +187,15 @@ object XposedKit {
         }
     }
 
+    /**
+     * 获取模块的包名
+     */
     val modulePackageName
         get() = parsedModulePackage.packageName!!
 
+    /**
+     * 获取远程的 [SharedPreferences]
+     */
     val remotePreferences by lazy {
         object : RemotePreferencesProvider {
             override fun get(name: String): SharedPreferences {
@@ -158,6 +204,9 @@ object XposedKit {
         }
     }
 
+    /**
+     * 获取远程文件
+     */
     val remoteFile by lazy {
         object : RemoteFileProvider {
             override fun get(name: String): ParcelFileDescriptor {
@@ -170,6 +219,9 @@ object XposedKit {
         }
     }
 
+    /**
+     * 获取模块的 [XposedModule] 对象
+     */
     internal val moduleInstance by lazy {
         val classLoader = javaClass.classLoader!!
         // ServiceLoader 不能直接适配 kotlin 的单例类, 所以改为自己实现
@@ -206,6 +258,9 @@ object XposedKit {
         result ?: throw IllegalStateException("No valid XposedModule implementation found!")
     }
 
+    /**
+     * 获取解析的模块 [PackageParser.Package] 实例
+     */
     internal val parsedModulePackage by lazy {
         val source = File(moduleSource).parentFile
         try {
@@ -218,6 +273,14 @@ object XposedKit {
         }
     }
 
+    /**
+     * 创建一个用于模块的 [Resources] 实例
+     *
+     * @param metrics 指定一个 DisplayMetrics
+     * @param config 指定一个 Configuration
+     * @param copyFrom 提供额外资源覆盖层的 AssetManager 参考
+     * @return 一个可用于读取模块资源的 Resources
+     */
     fun createModuleResources(
         metrics: DisplayMetrics? = null,
         config: Configuration? = null,
@@ -251,12 +314,28 @@ object XposedKit {
         return resources
     }
 
+    /**
+     * 将指定的资源路径添加到一个 [Resources] 实例中
+     *
+     * @param resources 资源对象
+     * @param path 资源路径
+     */
     fun addAssetPathToResources(resources: Resources, path: String) {
         AssetManager::class.reflect {
             method("addAssetPath")!!.call<Int>(resources.assets, path)
         }
     }
 
+    /**
+     * 注册一个应用附加监听器
+     *
+     * 当指定包名的应用被附加时回调，且只会执行一次。回调在主线程上同步运行
+     *
+     * 如果应用已经附加，则会立即执行回调
+     *
+     * @param packageName 监听的应用包名
+     * @param listener 应用附加时执行的回调
+     */
     fun registerAppAttachListener(packageName: String, listener: (Application) -> Unit) {
         val attached = attachedApplications[packageName]
         if (attached != null) {
@@ -270,6 +349,13 @@ object XposedKit {
         }
     }
 
+    /**
+     * 注销一个应用附加监听器
+     *
+     * 此操作会移除指定包名下的所有尚未触发的监听器
+     *
+     * @param packageName 取消监听的应用包名
+     */
     fun unregisterAppAttachListeners(packageName: String) {
         appAttachListeners.remove(packageName)
     }

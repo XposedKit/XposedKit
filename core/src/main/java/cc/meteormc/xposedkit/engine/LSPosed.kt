@@ -33,6 +33,9 @@ import java.lang.reflect.Member
 import java.lang.reflect.Method
 import java.security.SecureRandom
 
+/**
+ * 面向 libxposed 的 XposedKit 引擎实现
+ */
 @RequiresApi(Build.VERSION_CODES.O)
 class LSPosed : Engine, XposedModule() {
     private lateinit var processName: String
