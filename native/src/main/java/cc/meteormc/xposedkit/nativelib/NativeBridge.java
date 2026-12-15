@@ -8,7 +8,11 @@ import java.lang.reflect.Executable;
 import java.lang.reflect.Member;
 
 @Keep
-@SuppressWarnings("JavaJniMissingFunction")
+@SuppressWarnings({
+        "java:S100",
+        "JavaJniMissingFunction",
+        "NewMethodNamingConvention"
+})
 public class NativeBridge {
     public static boolean isAvailable = false;
     private static Throwable exception;
@@ -43,4 +47,7 @@ public class NativeBridge {
 
     @NonNull
     public static native <T> T[] VisitHeapObjects(@NonNull Class<T> clazz, boolean assignable);
+
+    private NativeBridge() {
+    }
 }
