@@ -11,6 +11,9 @@ import android.content.pm.ApplicationInfo
 import android.os.Build
 import androidx.annotation.RequiresApi
 
+/**
+ * [AppComponentFactory] 的包装
+ */
 @RequiresApi(Build.VERSION_CODES.P)
 open class AppComponentFactoryWrapper(private val mBase: AppComponentFactory) : AppComponentFactory() {
     @RequiresApi(Build.VERSION_CODES.Q)
