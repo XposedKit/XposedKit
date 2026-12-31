@@ -16,8 +16,6 @@ dependencies {
     implementation(projects.native)
 
     compileOnly(libs.annotation)
-    api(libs.hidden.api.bypass)
-
     compileOnly(libs.xposed.api)
     compileOnly(libs.lsposed.api)
 }

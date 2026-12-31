@@ -1,7 +1,6 @@
 [versions]
 agp = "9.4.0"
 annotation = "1.11.0"
-hiddenapiBypass = "6.2"
 kotlin = "2.3.21"
 ksp = "2.3.16"
 xposed = "82"
@@ -16,7 +15,6 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 annotation = { group = "androidx.annotation", name = "annotation", version.ref = "annotation" }
 android-build-tools = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
 devtools-ksp = { group = "com.google.devtools.ksp", name = "com.google.devtools.ksp.gradle.plugin", version.ref = "ksp" }
-hidden-api-bypass = { group = "org.lsposed.hiddenapibypass", name = "hiddenapibypass", version.ref = "hiddenapiBypass" }
 symbol-processing-api = { group = "com.google.devtools.ksp", name = "symbol-processing-api", version.ref = "ksp" }
 xposed-api = { group = "de.robv.android.xposed", name = "api", version.ref = "xposed" }
 lsposed-api = { group = "io.github.libxposed", name = "api", version.ref = "lsposed" }

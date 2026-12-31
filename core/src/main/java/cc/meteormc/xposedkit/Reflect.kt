@@ -6,7 +6,6 @@ package cc.meteormc.xposedkit
 import android.os.Build
 import cc.meteormc.xposedkit.nativelib.NativeBridge
 import cc.meteormc.xposedkit.util.UnsafeMemory
-import org.lsposed.hiddenapibypass.HiddenApiBypass
 import sun.misc.Unsafe
 import java.lang.reflect.AccessibleObject
 import java.lang.reflect.Constructor
@@ -154,23 +153,15 @@ class Reflect<T : Any>(val type: Class<T>) {
         get() = type.declaredClasses.toList()
 
     fun constructor(vararg paramTypes: Class<*>) = constructorCache.getOrPut(getParametersString(*paramTypes)) {
-        runCatching {
+        try {
             type.getDeclaredConstructor(*paramTypes)
-        }.getOrElse {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                runCatching { HiddenApiBypass.getDeclaredConstructor(type, *paramTypes) }.getOrNull()
-            } else {
-                null
-            }
+        } catch (e: Throwable) {
+            null
         }?.setAccessible()
     } as? Constructor<T>
 
     fun constructor(matcher: ConstructorMatcher) = constructorCache.getOrPut(matcher) {
-        if (!matcher.isHidden || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-            declaredConstructors
-        } else {
-            HiddenApiBypass.getDeclaredMethods(type).filterIsInstance<Constructor<*>>()
-        }.firstOrNull {
+        declaredConstructors.firstOrNull {
             matcher.matches(it)
         }?.setAccessible()
     } as? Constructor<T>
@@ -208,26 +199,18 @@ class Reflect<T : Any>(val type: Class<T>) {
 
     fun method(name: String, vararg paramTypes: Class<*>) = methodCache.getOrPut(name + getParametersString(*paramTypes)) {
         findRecursive {
-            runCatching {
+            try {
                 it.getDeclaredMethod(name, *paramTypes)
-            }.getOrElse { _ ->
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    runCatching { HiddenApiBypass.getDeclaredMethod(it, name, *paramTypes) }.getOrNull()
-                } else {
-                    null
-                }
+            } catch (e: NoSuchMethodException) {
+                null
             }
         }?.setAccessible()
     }
 
     fun method(matcher: MethodMatcher) = methodCache.getOrPut(matcher) {
         findRecursive {
-            if (!matcher.isHidden || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-                declaredMethods
-            } else {
-                HiddenApiBypass.getDeclaredMethods(type).filterIsInstance<Method>()
-            }.firstOrNull {
-                matcher.matches(it)
+            it.declaredMethods.firstOrNull { method ->
+                matcher.matches(method)
             }
         }?.setAccessible()
     }
@@ -247,15 +230,10 @@ class Reflect<T : Any>(val type: Class<T>) {
 
     fun field(name: String) = fieldCache.getOrPut(name) {
         findRecursive {
-            runCatching {
+            try {
                 it.getDeclaredField(name)
-            }.getOrElse { _ ->
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    val fields = HiddenApiBypass.getStaticFields(it) + HiddenApiBypass.getInstanceFields(it)
-                    fields.firstOrNull { field -> field.name == name }
-                } else {
-                    null
-                }
+            } catch (e: NoSuchFieldException) {
+                null
             }
         }?.setAccessible()
     }
@@ -270,12 +248,8 @@ class Reflect<T : Any>(val type: Class<T>) {
 
     fun field(matcher: FieldMatcher) = fieldCache.getOrPut(matcher) {
         findRecursive {
-            if (!matcher.isHidden || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-                declaredFields
-            } else {
-                HiddenApiBypass.getStaticFields(type) + HiddenApiBypass.getInstanceFields(type)
-            }.firstOrNull {
-                matcher.matches(it)
+            it.declaredFields.firstOrNull { field ->
+                matcher.matches(field)
             }
         }?.setAccessible()
     }
@@ -329,8 +303,6 @@ class Reflect<T : Any>(val type: Class<T>) {
 
         var isSynthetic: Boolean? = null
 
-        var isHidden: Boolean = false
-
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (other !is MemberMatcher) return false
@@ -339,7 +311,6 @@ class Reflect<T : Any>(val type: Class<T>) {
             if (modifiers != other.modifiers) return false
             if (!annotations.contentEquals(other.annotations)) return false
             if (isSynthetic != other.isSynthetic) return false
-            if (isHidden != other.isHidden) return false
 
             return true
         }
