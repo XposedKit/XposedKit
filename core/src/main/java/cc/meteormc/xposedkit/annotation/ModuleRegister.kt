@@ -7,7 +7,7 @@ package cc.meteormc.xposedkit.annotation
  *
  * 被注解的类必须继承自 [cc.meteormc.xposedkit.XposedModule]
  *
- * 仅支持注册一个入口类，否则会抛出异常
+ * 模块必须注册且仅支持注册一个入口类，否则会抛出异常
  *
  * @property minApi 模块支持的最低 API 版本
  * @property targetApi 模块适配的目标 API 版本

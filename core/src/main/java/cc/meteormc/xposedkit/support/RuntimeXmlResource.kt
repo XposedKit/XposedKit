@@ -30,7 +30,8 @@ import kotlin.math.roundToInt
 /**
  * 用于在运行时动态创建 [XmlResourceParser]
  *
- * 原理是通过构建 XML 元素树，并将其编译为 Android Binary XML，
+ * 这是一种资源钩子的替代性方案（实验性功能 谨慎使用），
+ * 其原理是通过构建 XML 元素树，并将其编译为 Android Binary XML，
  * 最终构造可供资源系统 API 消费的类型
  *
  * 使用示例：
